@@ -1,17 +1,5 @@
 {
   "/_not-found/page": "app/_not-found/page.js",
   "/page": "app/page.js",
-  "/login/page": "app/login/page.js",
-  "/(dashboard)/settings/page": "app/(dashboard)/settings/page.js",
-  "/(dashboard)/penalties/page": "app/(dashboard)/penalties/page.js",
-  "/(dashboard)/contracts/page": "app/(dashboard)/contracts/page.js",
-  "/(dashboard)/dashboard/page": "app/(dashboard)/dashboard/page.js",
-  "/(dashboard)/reports/page": "app/(dashboard)/reports/page.js",
-  "/(dashboard)/sites/page": "app/(dashboard)/sites/page.js",
-  "/(dashboard)/tickets/[id]/page": "app/(dashboard)/tickets/[id]/page.js",
-  "/(dashboard)/tickets/page": "app/(dashboard)/tickets/page.js",
-  "/(dashboard)/instruments/page": "app/(dashboard)/instruments/page.js",
-  "/(dashboard)/sla/page": "app/(dashboard)/sla/page.js",
-  "/(dashboard)/users/page": "app/(dashboard)/users/page.js",
-  "/(dashboard)/vendors/page": "app/(dashboard)/vendors/page.js"
+  "/login/page": "app/login/page.js"
 }
