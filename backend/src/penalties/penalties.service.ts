@@ -1,0 +1,288 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../config/prisma.service';
+import { ReviewPenaltyDto, WaivePenaltyDto } from './dto/penalty.dto';
+import { PaginationDto } from '../common/dto/pagination.dto';
+import { PenaltyCategory, PenaltyStatus } from '@prisma/client';
+
+@Injectable()
+export class PenaltiesService {
+  constructor(private prisma: PrismaService) {}
+
+  async findAll(pagination: PaginationDto, filters?: any) {
+    const page = pagination.page ?? 1;
+    const limit = pagination.limit ?? 20;
+    const sortBy = pagination.sortBy ?? 'calculationDate';
+    const sortOrder = (pagination.sortOrder ?? 'desc').toLowerCase() as 'asc' | 'desc';
+    const skip = (page - 1) * limit;
+
+    const where: any = {};
+    if (filters?.contractId) where.contractId = filters.contractId;
+    if (filters?.vendorId) where.vendorId = filters.vendorId;
+    if (filters?.status) where.status = filters.status;
+    if (filters?.billingCycle) where.billingCycle = filters.billingCycle;
+
+    const [data, total] = await Promise.all([
+      this.prisma.penaltyCalculation.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { [sortBy]: sortOrder },
+        include: {
+          ticket: { select: { id: true, ticketNumber: true, subject: true } },
+          contract: { select: { id: true, contractNumber: true, contractName: true } },
+          reviewedBy: { select: { id: true, firstName: true, lastName: true } },
+          _count: { select: { items: true } },
+        },
+      }),
+      this.prisma.penaltyCalculation.count({ where }),
+    ]);
+
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async findOne(id: string) {
+    const penalty = await this.prisma.penaltyCalculation.findUnique({
+      where: { id },
+      include: {
+        ticket: true,
+        contract: { include: { vendor: true } },
+        reviewedBy: true,
+        items: true,
+        ticketPenalties: true,
+      },
+    });
+    if (!penalty) throw new NotFoundException(`Penalty ${id} not found`);
+    return penalty;
+  }
+
+  async review(id: string, dto: ReviewPenaltyDto, userId: string) {
+    const penalty = await this.prisma.penaltyCalculation.findUnique({ where: { id } });
+    if (!penalty) throw new NotFoundException(`Penalty ${id} not found`);
+    if (penalty.status !== PenaltyStatus.DRAFT && penalty.status !== PenaltyStatus.PENDING_REVIEW) {
+      throw new NotFoundException(`Penalty in status ${penalty.status} cannot be reviewed`);
+    }
+
+    return this.prisma.penaltyCalculation.update({
+      where: { id },
+      data: {
+        status: dto.status,
+        reviewedById: userId,
+        reviewDate: new Date(),
+        remarks: dto.remarks,
+      },
+      include: { items: true, ticket: true, contract: true },
+    });
+  }
+
+  async waive(id: string, dto: WaivePenaltyDto, userId: string) {
+    const penalty = await this.prisma.penaltyCalculation.findUnique({ where: { id } });
+    if (!penalty) throw new NotFoundException(`Penalty ${id} not found`);
+    if (penalty.status !== PenaltyStatus.APPROVED) {
+      throw new NotFoundException('Only approved penalties can be waived');
+    }
+
+    const waiverAmount = penalty.cappedPenaltyAmount;
+    const finalPenaltyAmount = Math.max(0, Number(penalty.cappedPenaltyAmount) - Number(waiverAmount));
+
+    return this.prisma.penaltyCalculation.update({
+      where: { id },
+      data: {
+        status: PenaltyStatus.WAIVED,
+        waiverAmount,
+        finalPenaltyAmount,
+        waiverReason: dto.waiverReason,
+        reviewedById: userId,
+        reviewDate: new Date(),
+        remarks: dto.remarks,
+      },
+      include: { items: true },
+    });
+  }
+
+  async calculateForTicket(ticketId: string) {
+    const ticket = await this.prisma.ticket.findUnique({
+      where: { id: ticketId },
+      include: {
+        contract: {
+          include: {
+            penaltyRules: { include: { slabs: true }, where: { isActive: true } },
+            vendor: true,
+            instruments: { include: { instrument: true } },
+          },
+        },
+        slaTimers: true,
+        instruments: { include: { instrument: true } },
+      },
+    });
+    if (!ticket) throw new NotFoundException(`Ticket ${ticketId} not found`);
+    if (!ticket.resolutionTime) {
+      throw new NotFoundException('Ticket must be resolved before penalty calculation');
+    }
+
+    const penaltyItems: {
+      penaltyCategory: PenaltyCategory;
+      description: string;
+      calculationDetails: any;
+      quantity: number;
+      rate: number;
+      amount: number;
+    }[] = [];
+
+    for (const rule of ticket.contract.penaltyRules) {
+      switch (rule.penaltyCategory) {
+        case PenaltyCategory.DEVICE_FAILURE:
+          if (ticket.failureTimestamp) {
+            const durationHours =
+              (new Date(ticket.resolutionTime).getTime() - new Date(ticket.failureTimestamp).getTime()) /
+              (1000 * 60 * 60) - ticket.totalPauseDuration;
+            const graceHours = rule.gracePeriodHours;
+            if (durationHours > graceHours) {
+              const penaltyDays = Math.ceil((durationHours - graceHours) / 24);
+              const instrumentCount = ticket.instruments.length || 1;
+              const amount = Number(rule.rate) * instrumentCount * penaltyDays;
+              penaltyItems.push({
+                penaltyCategory: rule.penaltyCategory,
+                description: `Device failure: ${penaltyDays} days beyond ${graceHours}h grace for ${instrumentCount} instrument(s)`,
+                calculationDetails: { durationHours, graceHours, penaltyDays, instrumentCount, ratePerDay: Number(rule.rate) },
+                quantity: penaltyDays * instrumentCount,
+                rate: Number(rule.rate),
+                amount,
+              });
+            }
+          }
+          break;
+
+        case PenaltyCategory.SLA_BREACH:
+          for (const timer of ticket.slaTimers) {
+            if (timer.elapsedHours > timer.targetHours) {
+              const breachHours = timer.elapsedHours - timer.targetHours;
+              let rate = Number(rule.rate);
+              const matchingSlab = rule.slabs.find(
+                (s) => breachHours >= s.fromHours && (s.toHours === null || breachHours < s.toHours),
+              );
+              if (matchingSlab) rate = Number(matchingSlab.rate);
+              const amount = rate * Math.ceil(breachHours);
+              penaltyItems.push({
+                penaltyCategory: rule.penaltyCategory,
+                description: `SLA breach on "${timer.slaDimension}": ${breachHours.toFixed(2)}h over target of ${timer.targetHours}h`,
+                calculationDetails: { dimension: timer.slaDimension, breachHours, targetHours: timer.targetHours, rate },
+                quantity: Math.ceil(breachHours),
+                rate,
+                amount,
+              });
+            }
+          }
+          break;
+
+        case PenaltyCategory.COMMUNICATION_FAILURE:
+          if (ticket.failureType === 'COMMUNICATION_FAILURE' && ticket.failureTimestamp) {
+            const failureDays = Math.ceil(
+              (new Date(ticket.resolutionTime).getTime() - new Date(ticket.failureTimestamp).getTime()) /
+              (1000 * 60 * 60 * 24),
+            );
+            const amount = Number(rule.rate) * failureDays;
+            penaltyItems.push({
+              penaltyCategory: rule.penaltyCategory,
+              description: `Communication failure: ${failureDays} days`,
+              calculationDetails: { failureDays, rate: Number(rule.rate) },
+              quantity: failureDays,
+              rate: Number(rule.rate),
+              amount,
+            });
+          }
+          break;
+
+        default:
+          break;
+      }
+    }
+
+    const totalPenaltyAmount = penaltyItems.reduce((sum, item) => sum + item.amount, 0);
+    const contractInstruments = ticket.contract.instruments;
+    const totalEquipmentCost = contractInstruments.reduce(
+      (sum, ci) => sum + (Number(ci.instrument.equipmentCost) ?? 0), 0,
+    );
+    const penaltyCapAmount = totalEquipmentCost * (ticket.contract.maxPenaltyCapPercent / 100);
+    const cappedPenaltyAmount = Math.min(totalPenaltyAmount, penaltyCapAmount);
+
+    const now = new Date();
+    const billingCycle = `${now.toLocaleString('en-US', { month: 'short' })} ${now.getFullYear()}`;
+
+    const penaltyCalculation = await this.prisma.penaltyCalculation.create({
+      data: {
+        penaltyNumber: `PEN-${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}-${Date.now().toString().slice(-6)}`,
+        ticketId,
+        contractId: ticket.contractId,
+        vendorId: ticket.vendorId ?? ticket.contract.vendorId,
+        billingCycle,
+        status: PenaltyStatus.DRAFT,
+        totalPenaltyAmount,
+        penaltyCapAmount,
+        cappedPenaltyAmount,
+        finalPenaltyAmount: cappedPenaltyAmount,
+        items: {
+          create: penaltyItems.map((item) => ({
+            penaltyCategory: item.penaltyCategory,
+            description: item.description,
+            calculationDetails: item.calculationDetails,
+            quantity: item.quantity,
+            rate: item.rate,
+            amount: item.amount,
+          })),
+        },
+      },
+      include: { items: true },
+    });
+
+    await this.prisma.ticketPenalty.create({
+      data: {
+        ticketId,
+        penaltyCalculationId: penaltyCalculation.id,
+      },
+    });
+
+    return penaltyCalculation;
+  }
+
+  async getAggregate(filters?: any) {
+    const where: any = {};
+    if (filters?.contractId) where.contractId = filters.contractId;
+    if (filters?.vendorId) where.vendorId = filters.vendorId;
+    if (filters?.billingCycle) where.billingCycle = filters.billingCycle;
+    if (filters?.status) where.status = filters.status;
+
+    const penalties = await this.prisma.penaltyCalculation.findMany({
+      where,
+      include: { items: true },
+      orderBy: { calculationDate: 'desc' },
+    });
+
+    const totalPenalty = penalties.reduce((sum, p) => sum + Number(p.totalPenaltyAmount), 0);
+    const totalCapped = penalties.reduce((sum, p) => sum + Number(p.cappedPenaltyAmount), 0);
+    const totalWaived = penalties.reduce((sum, p) => sum + Number(p.waiverAmount), 0);
+    const totalFinal = penalties.reduce((sum, p) => sum + Number(p.finalPenaltyAmount), 0);
+
+    const byCategory: Record<string, { count: number; amount: number }> = {};
+    for (const p of penalties) {
+      for (const item of p.items) {
+        if (!byCategory[item.penaltyCategory]) {
+          byCategory[item.penaltyCategory] = { count: 0, amount: 0 };
+        }
+        byCategory[item.penaltyCategory].count++;
+        byCategory[item.penaltyCategory].amount += Number(item.amount);
+      }
+    }
+
+    return {
+      totalPenalties: penalties.length,
+      totalPenaltyAmount: totalPenalty,
+      totalCappedAmount: totalCapped,
+      totalWaivedAmount: totalWaived,
+      totalFinalAmount: totalFinal,
+      byCategory,
+    };
+  }
+}

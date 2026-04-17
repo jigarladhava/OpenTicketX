@@ -1,0 +1,65 @@
+import { Controller, Get, Post, Put, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ContractsService } from './contracts.service';
+import { CreateContractDto } from './dto/create-contract.dto';
+import { UpdateContractDto } from './dto/update-contract.dto';
+import { CreatePenaltyRuleDto } from './dto/create-penalty-rule.dto';
+import { PaginationDto } from '../common/dto/pagination.dto';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
+import { UserRoleType, ContractStatus } from '@prisma/client';
+
+@ApiTags('Contracts')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Controller('contracts')
+export class ContractsController {
+  constructor(private contractsService: ContractsService) {}
+
+  @Post()
+  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN, UserRoleType.MANAGER)
+  @ApiOperation({ summary: 'Create a contract' })
+  create(@Body() dto: CreateContractDto) {
+    return this.contractsService.create(dto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'List contracts (paginated)' })
+  findAll(@Query() pagination: PaginationDto, @Query() filters: any) {
+    return this.contractsService.findAll(pagination, filters);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get contract by ID with full details' })
+  findOne(@Param('id') id: string) {
+    return this.contractsService.findOne(id);
+  }
+
+  @Put(':id')
+  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN, UserRoleType.MANAGER)
+  @ApiOperation({ summary: 'Update contract' })
+  update(@Param('id') id: string, @Body() dto: UpdateContractDto) {
+    return this.contractsService.update(id, dto);
+  }
+
+  @Patch(':id/status')
+  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN)
+  @ApiOperation({ summary: 'Update contract status' })
+  updateStatus(@Param('id') id: string, @Body('status') status: ContractStatus) {
+    return this.contractsService.updateStatus(id, status);
+  }
+
+  @Post(':id/penalty-rules')
+  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN)
+  @ApiOperation({ summary: 'Add penalty rule to contract' })
+  addPenaltyRule(@Param('id') id: string, @Body() dto: CreatePenaltyRuleDto) {
+    return this.contractsService.addPenaltyRule(id, dto);
+  }
+
+  @Get(':id/penalties')
+  @ApiOperation({ summary: 'Get penalties for a contract' })
+  getPenalties(@Param('id') id: string) {
+    return this.contractsService.getPenalties(id);
+  }
+}

@@ -1,0 +1,660 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRoleType {
+  SUPER_ADMIN
+  ADMIN
+  MANAGER
+  FIELD_ENGINEER
+  VIEWER
+}
+
+enum VendorType {
+  CONTRACTOR
+  OEM
+  SUPPLIER
+}
+
+enum VendorStatus {
+  ACTIVE
+  INACTIVE
+  BLACKLISTED
+}
+
+enum ContractStatus {
+  DRAFT
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum TicketStatus {
+  NEW
+  ASSIGNED
+  SITE_VISIT_STARTED
+  UNDER_RECTIFICATION
+  WAITING
+  RESOLVED
+  VERIFIED
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum FailureType {
+  DEVICE_FAILURE
+  COMMUNICATION_FAILURE
+  POWER_FAILURE
+  OTHER
+}
+
+enum SlaStatus {
+  ON_TRACK
+  WARNING
+  BREACHED
+}
+
+enum SlaTimerStatus {
+  ON_TRACK
+  WARNING
+  BREACHED
+}
+
+enum PenaltyStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  WAIVED
+  REJECTED
+}
+
+enum SlaEventType {
+  TIMER_STARTED
+  TIMER_PAUSED
+  TIMER_RESUMED
+  TIMER_STOPPED
+  STATUS_CHANGED
+  BREACHED
+  WARNING
+}
+
+enum CalculationType {
+  CALENDAR_HOURS
+  WORKING_HOURS
+}
+
+enum PenaltyCategory {
+  DEVICE_FAILURE
+  SLA_BREACH
+  COMMUNICATION_FAILURE
+  MANPOWER_SHORTFALL
+  INSURANCE_DELAY
+  SPARE_NON_REPLENISHMENT
+}
+
+enum PenaltyCalculationType {
+  PER_DAY
+  SLAB_BASED
+  FIXED
+  PERCENTAGE
+}
+
+enum ProofType {
+  PHOTO
+  DOCUMENT
+  VIDEO
+}
+
+enum NotificationType {
+  SLA_WARNING
+  SLA_BREACHED
+  TICKET_ASSIGNED
+  TICKET_STATUS_CHANGED
+  PENALTY_CREATED
+  GENERAL
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  PUSH
+  SMS
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  phone        String?
+  avatarUrl    String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  roles           UserRole[]
+  assignedTickets Ticket[]       @relation("AssignedFieldEngineer")
+  reviewedPenalty PenaltyCalculation[]
+  createdTickets  Ticket[]       @relation("TicketCreator")
+  siteVisits      SiteVisit[]
+  notifications   Notification[]
+  refreshTokens   RefreshToken[]
+
+  @@index([email])
+  @@index([isActive])
+}
+
+model UserRole {
+  id     String       @id @default(uuid())
+  userId String
+  role   UserRoleType
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@index([role])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  isRevoked Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+}
+
+model Vendor {
+  id            String       @id @default(uuid())
+  vendorCode    String       @unique
+  vendorName    String
+  vendorType    VendorType   @default(CONTRACTOR)
+  status        VendorStatus @default(ACTIVE)
+  contactPerson String?
+  phone         String?
+  email         String?
+  address       String?
+  panNumber     String?
+  gstNumber     String?
+  bankAccount   String?
+  ifscCode      String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  contracts Contract[]
+  tickets   Ticket[]
+
+  @@index([status])
+  @@index([vendorType])
+}
+
+model TenderType {
+  id              String   @id @default(uuid())
+  tenderCode      String   @unique
+  tenderName      String
+  description     String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  contracts             Contract[]
+  tenderInstrumentTypes TenderInstrumentType[]
+
+  @@index([isActive])
+}
+
+model TenderInstrumentType {
+  id             String   @id @default(uuid())
+  tenderTypeId   String
+  instrumentType String
+  description    String?
+  tenderType     TenderType @relation(fields: [tenderTypeId], references: [id], onDelete: Cascade)
+
+  @@index([tenderTypeId])
+}
+
+model SiteLocation {
+  id             String   @id @default(uuid())
+  siteCode       String   @unique
+  siteName       String
+  address        String?
+  city           String?
+  state          String?
+  pincode        String?
+  latitude       Float
+  longitude      Float
+  geoFenceRadius Float    @default(100)
+  contactPerson  String?
+  phone          String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  instruments Instrument[]
+  tickets     Ticket[]
+
+  @@index([isActive])
+  @@index([city])
+}
+
+model Instrument {
+  id               String    @id @default(uuid())
+  instrumentCode   String    @unique
+  instrumentName   String
+  instrumentType   String
+  manufacturer     String?
+  model            String?
+  serialNumber     String?
+  siteLocationId   String
+  installationDate DateTime?
+  warrantyExpiry   DateTime?
+  equipmentCost    Decimal?  @db.Decimal(15, 2)
+  status           String    @default("ACTIVE")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  siteLocation        SiteLocation           @relation(fields: [siteLocationId], references: [id])
+  ticketInstruments   TicketInstrument[]
+  contractInstruments ContractInstrument[]
+
+  @@index([siteLocationId])
+  @@index([instrumentType])
+  @@index([status])
+}
+
+model SLAProfile {
+  id          String   @id @default(uuid())
+  profileName String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  dimensions SLADimension[]
+  contracts  Contract[]
+  tickets    Ticket[]
+
+  @@index([isActive])
+}
+
+model SLADimension {
+  id              String          @id @default(uuid())
+  profileId       String
+  dimensionName   String
+  targetHours     Float
+  calculationType CalculationType  @default(CALENDAR_HOURS)
+  warningPercent  Float           @default(80)
+  sortOrder       Int             @default(0)
+  isActive        Boolean         @default(true)
+  slaProfile      SLAProfile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+  @@index([sortOrder])
+}
+
+model WorkingHoursProfile {
+  id          String   @id @default(uuid())
+  profileName String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  contracts Contract[]
+  schedules DailySchedule[]
+
+  @@index([profileName])
+}
+
+model DailySchedule {
+  id                    String              @id @default(uuid())
+  workingHoursProfileId String
+  dayOfWeek             DayOfWeek
+  isWorkingDay          Boolean             @default(true)
+  startTime             String              @default("09:00")
+  endTime               String              @default("18:00")
+  breakStartTime        String?
+  breakEndTime          String?
+  workingHoursProfile   WorkingHoursProfile @relation(fields: [workingHoursProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([workingHoursProfileId, dayOfWeek])
+}
+
+model Contract {
+  id                    String          @id @default(uuid())
+  contractNumber        String          @unique
+  contractName          String
+  vendorId              String
+  tenderTypeId          String
+  startDate             DateTime
+  endDate               DateTime
+  contractValue         Decimal?        @db.Decimal(15, 2)
+  status                ContractStatus  @default(DRAFT)
+  slaProfileId          String?
+  workingHoursProfileId String?
+  maxPenaltyCapPercent  Float           @default(10)
+  description           String?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  vendor              Vendor                @relation(fields: [vendorId], references: [id])
+  tenderType          TenderType            @relation(fields: [tenderTypeId], references: [id])
+  slaProfile          SLAProfile?           @relation(fields: [slaProfileId], references: [id])
+  workingHoursProfile WorkingHoursProfile?  @relation(fields: [workingHoursProfileId], references: [id])
+  sites               ContractSite[]
+  instruments         ContractInstrument[]
+  penaltyRules        ContractPenaltyRule[]
+  tickets             Ticket[]
+  penaltyCalculations PenaltyCalculation[]
+
+  @@index([vendorId])
+  @@index([status])
+  @@index([tenderTypeId])
+  @@index([startDate, endDate])
+}
+
+model ContractSite {
+  id         String   @id @default(uuid())
+  contractId String
+  siteId     String
+  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@unique([contractId, siteId])
+  @@index([contractId])
+  @@index([siteId])
+}
+
+model ContractInstrument {
+  id           String     @id @default(uuid())
+  contractId   String
+  instrumentId String
+  contract     Contract   @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  instrument   Instrument @relation(fields: [instrumentId], references: [id])
+
+  @@unique([contractId, instrumentId])
+  @@index([contractId])
+  @@index([instrumentId])
+}
+
+model ContractPenaltyRule {
+  id               String                @id @default(uuid())
+  contractId       String
+  penaltyCategory  PenaltyCategory
+  calculationType  PenaltyCalculationType
+  rate             Decimal               @db.Decimal(15, 2)
+  gracePeriodHours Float                 @default(0)
+  description      String?
+  isActive         Boolean               @default(true)
+  contract         Contract              @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  slabs            PenaltySlab[]
+
+  @@index([contractId])
+  @@index([penaltyCategory])
+}
+
+model PenaltySlab {
+  id            String              @id @default(uuid())
+  penaltyRuleId String
+  fromHours     Float
+  toHours       Float?
+  rate          Decimal             @db.Decimal(15, 2)
+  penaltyRule   ContractPenaltyRule @relation(fields: [penaltyRuleId], references: [id], onDelete: Cascade)
+
+  @@index([penaltyRuleId])
+}
+
+model Ticket {
+  id                      String       @id @default(uuid())
+  ticketNumber            String       @unique
+  subject                 String
+  description             String?
+  status                  TicketStatus @default(NEW)
+  priority                Priority     @default(MEDIUM)
+  contractId              String
+  vendorId                String?
+  siteLocationId          String?
+  assignedFieldEngineerId String?
+  failureType             FailureType?
+  failureTimestamp        DateTime?
+  slaProfileId            String?
+  slaStatus               SlaStatus    @default(ON_TRACK)
+  isSlaPaused             Boolean      @default(false)
+  pauseReason             String?
+  pauseStartTime          DateTime?
+  totalPauseDuration      Float        @default(0)
+  resolutionTime          DateTime?
+  rootCause               String?
+  correctiveAction        String?
+  createdById             String
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+
+  contract               Contract           @relation(fields: [contractId], references: [id])
+  vendor                 Vendor?            @relation(fields: [vendorId], references: [id])
+  siteLocation           SiteLocation?      @relation(fields: [siteLocationId], references: [id])
+  assignedFieldEngineer  User?              @relation("AssignedFieldEngineer", fields: [assignedFieldEngineerId], references: [id])
+  slaProfile             SLAProfile?        @relation(fields: [slaProfileId], references: [id])
+  createdBy              User               @relation("TicketCreator", fields: [createdById], references: [id])
+  instruments            TicketInstrument[]
+  slaTimers              TicketSLATimer[]
+  siteVisits             SiteVisit[]
+  ticketPenalties        TicketPenalty[]
+  penaltyCalculations    PenaltyCalculation[]
+  slaEventLogs           SLAEventLog[]
+  proofEvidences         ProofEvidence[]
+
+  @@index([contractId, status])
+  @@index([assignedFieldEngineerId, status])
+  @@index([slaStatus])
+  @@index([status])
+  @@index([priority])
+  @@index([createdAt])
+}
+
+model TicketInstrument {
+  id           String     @id @default(uuid())
+  ticketId     String
+  instrumentId String
+  ticket       Ticket     @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  instrument   Instrument @relation(fields: [instrumentId], references: [id])
+
+  @@unique([ticketId, instrumentId])
+  @@index([ticketId])
+}
+
+model TicketSLATimer {
+  id             String         @id @default(uuid())
+  ticketId       String
+  slaDimension   String
+  targetHours    Float
+  elapsedHours   Float          @default(0)
+  remainingHours Float
+  status         SlaTimerStatus @default(ON_TRACK)
+  isPaused       Boolean        @default(false)
+  startedAt      DateTime       @default(now())
+  pausedAt       DateTime?
+  lastUpdatedAt  DateTime       @default(now())
+  ticket         Ticket         @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, status])
+  @@index([status])
+}
+
+model SiteVisit {
+  id                String   @id @default(uuid())
+  ticketId          String
+  engineerId        String
+  checkInTime       DateTime?
+  checkOutTime      DateTime?
+  checkInLat        Float?
+  checkInLng        Float?
+  checkOutLat       Float?
+  checkOutLng       Float?
+  isWithinGeofence  Boolean?
+  geoOverrideReason String?
+  workPerformed     String?
+  partsUsed         String?
+  nextAction        String?
+  remarks           String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  ticket         Ticket          @relation(fields: [ticketId], references: [id])
+  engineer       User            @relation(fields: [engineerId], references: [id])
+  proofEvidences ProofEvidence[]
+
+  @@index([ticketId])
+  @@index([engineerId])
+  @@index([checkInTime])
+}
+
+model ProofEvidence {
+  id              String    @id @default(uuid())
+  ticketId        String
+  siteVisitId     String?
+  uploadedById    String
+  proofType       ProofType @default(PHOTO)
+  fileName        String
+  originalName    String
+  filePath        String
+  fileSize        Int
+  mimeType        String
+  fileHash        String?
+  exifData        Json?
+  validationScore Float     @default(0)
+  latitude        Float?
+  longitude       Float?
+  capturedAt      DateTime?
+  description     String?
+  createdAt       DateTime  @default(now())
+
+  ticket    Ticket     @relation(fields: [ticketId], references: [id])
+  siteVisit SiteVisit? @relation(fields: [siteVisitId], references: [id])
+
+  @@index([ticketId])
+  @@index([siteVisitId])
+  @@index([uploadedById])
+}
+
+model PenaltyCalculation {
+  id                  String        @id @default(uuid())
+  penaltyNumber       String        @unique
+  ticketId            String
+  contractId          String
+  vendorId            String
+  billingCycle        String
+  calculationDate     DateTime      @default(now())
+  status              PenaltyStatus @default(DRAFT)
+  totalPenaltyAmount  Decimal       @default(0) @db.Decimal(15, 2)
+  penaltyCapAmount    Decimal       @default(0) @db.Decimal(15, 2)
+  cappedPenaltyAmount Decimal       @default(0) @db.Decimal(15, 2)
+  waiverAmount        Decimal       @default(0) @db.Decimal(15, 2)
+  finalPenaltyAmount  Decimal       @default(0) @db.Decimal(15, 2)
+  reviewedById        String?
+  reviewDate          DateTime?
+  waiverReason        String?
+  remarks             String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  ticket         Ticket          @relation(fields: [ticketId], references: [id])
+  contract       Contract        @relation(fields: [contractId], references: [id])
+  reviewedBy     User?           @relation(fields: [reviewedById], references: [id])
+  items          PenaltyItem[]
+  ticketPenalties TicketPenalty[]
+
+  @@index([contractId, billingCycle])
+  @@index([vendorId, status])
+  @@index([status])
+}
+
+model PenaltyItem {
+  id                   String             @id @default(uuid())
+  penaltyCalculationId String
+  penaltyCategory      PenaltyCategory
+  description          String
+  calculationDetails   Json?
+  quantity             Float              @default(1)
+  rate                 Decimal            @db.Decimal(15, 2)
+  amount               Decimal            @db.Decimal(15, 2)
+  penaltyCalculation   PenaltyCalculation @relation(fields: [penaltyCalculationId], references: [id], onDelete: Cascade)
+
+  @@index([penaltyCalculationId])
+  @@index([penaltyCategory])
+}
+
+model TicketPenalty {
+  id                   String   @id @default(uuid())
+  ticketId             String
+  penaltyCalculationId String
+  ticket               Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  penaltyCalculation   PenaltyCalculation @relation(fields: [penaltyCalculationId], references: [id])
+
+  @@unique([ticketId, penaltyCalculationId])
+  @@index([ticketId])
+}
+
+model SLAEventLog {
+  id                String       @id @default(uuid())
+  ticketId          String
+  eventTimestamp    DateTime     @default(now())
+  eventType         SlaEventType
+  slaDimension      String?
+  triggeredBySystem Boolean      @default(false)
+  triggeredByUserId String?
+  pauseReason       String?
+  pauseApprovedById String?
+  elapsedHours      Float?
+  remainingHours    Float?
+  remarks           String?
+  createdAt         DateTime     @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, eventTimestamp])
+  @@index([eventType])
+}
+
+model Notification {
+  id        String              @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  type      NotificationType
+  channel   NotificationChannel @default(IN_APP)
+  isRead    Boolean             @default(false)
+  link      String?
+  metadata  Json?
+  createdAt DateTime            @default(now())
+  readAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@index([type])
+}
