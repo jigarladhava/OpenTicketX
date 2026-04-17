@@ -1,6 +1,5 @@
 'use client';
 
-import ProvidersLayout from '../providers';
 import { useAuthStore } from '@/store/auth';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -8,7 +7,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout';
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const { isAuthenticated, hydrate } = useAuthStore();
+  const { hydrate } = useAuthStore();
 
   useEffect(() => {
     hydrate();
@@ -18,9 +17,5 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     }
   }, [router, hydrate]);
 
-  return (
-    <ProvidersLayout>
-      <DashboardLayout>{children}</DashboardLayout>
-    </ProvidersLayout>
-  );
+  return <DashboardLayout>{children}</DashboardLayout>;
 }
