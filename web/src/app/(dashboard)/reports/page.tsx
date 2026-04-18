@@ -54,18 +54,12 @@ export default function ReportsPage() {
     setSlaLoading(true);
     try {
       const { data: res } = await reportsApi.slaBreach();
-      const tickets: SlaBreachRecord[] = res?.data ?? res ?? [];
+      // Backend returns { totalBreached, avgBreachHours, tickets }
+      const tickets: SlaBreachRecord[] = res?.tickets ?? [];
       setSlaData(tickets);
       setSlaStats({
-        totalBreached: tickets.length,
-        avgBreachHours:
-          tickets.length > 0
-            ? Math.round(
-                tickets.reduce((sum, t) => sum + (t.breachHours ?? t.slaTimers?.reduce((s, timer) => s + timer.elapsedHours, 0) ?? 0), 0) /
-                  tickets.length *
-                  100
-              ) / 100
-            : 0,
+        totalBreached: res?.totalBreached ?? tickets.length,
+        avgBreachHours: res?.avgBreachHours ?? 0,
       });
     } catch {
       messageApi.error('Failed to load SLA breach report');
@@ -78,7 +72,21 @@ export default function ReportsPage() {
     setPenaltyLoading(true);
     try {
       const { data: res } = await reportsApi.penaltySummary();
-      setPenaltyData(res?.data ?? res ?? null);
+      // Backend returns { totalAmount, totalWaived, totalFinal, byCycle: { [billingCycle]: { count, total, waived, final } } }
+      const byCycle: Record<string, { count: number; total: number; waived: number; final: number }> = res?.byCycle ?? {};
+      const cycles = Object.entries(byCycle).map(([billingCycle, v]) => ({
+        billingCycle,
+        totalPenalty: v.total,
+        waivedAmount: v.waived,
+        finalAmount: v.final,
+        count: v.count,
+      }));
+      setPenaltyData({
+        totalAmount: res?.totalAmount ?? 0,
+        totalWaived: res?.totalWaived ?? 0,
+        totalFinal: res?.totalFinal ?? 0,
+        cycles,
+      });
     } catch {
       messageApi.error('Failed to load penalty summary');
     } finally {
@@ -90,7 +98,8 @@ export default function ReportsPage() {
     setVendorLoading(true);
     try {
       const { data: res } = await reportsApi.vendorPerformance();
-      setVendorData(res?.data ?? res ?? []);
+      // Backend returns an array of vendor performance records directly
+      setVendorData(Array.isArray(res) ? res : []);
     } catch {
       messageApi.error('Failed to load vendor performance report');
     } finally {
