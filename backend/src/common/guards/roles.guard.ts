@@ -19,7 +19,8 @@ export class RolesGuard implements CanActivate {
     if (!user || !user.roles) {
       return false;
     }
-    const userRoles = user.roles.map((r: any) => r.role);
+    // roles in the JWT payload are stored as string[], not {role: string}[]
+    const userRoles: string[] = user.roles.map((r: any) => (typeof r === 'string' ? r : r.role));
     return requiredRoles.some((role) => userRoles.includes(role));
   }
 }

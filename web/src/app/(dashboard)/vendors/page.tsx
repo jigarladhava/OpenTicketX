@@ -28,12 +28,17 @@ export default function VendorsPage() {
   useEffect(() => { fetchData(); }, []);
 
   const handleSave = async (values: any) => {
+    // Strip fields not accepted by UpdateVendorDto (e.g. id, status, createdAt, _count)
+    const { vendorCode, vendorName, vendorType, contactPerson, phone, email, address, panNumber, gstNumber, bankAccount, ifscCode } = values;
+    const payload = { vendorCode, vendorName, vendorType, contactPerson, phone, email, address, panNumber, gstNumber, bankAccount, ifscCode };
+    // Remove undefined keys so they don't get sent
+    Object.keys(payload).forEach((k) => (payload as any)[k] === undefined && delete (payload as any)[k]);
     try {
       if (editingVendor) {
-        await vendorsApi.update(editingVendor.id, values);
+        await vendorsApi.update(editingVendor.id, payload);
         messageApi.success('Vendor updated');
       } else {
-        await vendorsApi.create(values);
+        await vendorsApi.create(payload);
         messageApi.success('Vendor created');
       }
       setModalOpen(false);

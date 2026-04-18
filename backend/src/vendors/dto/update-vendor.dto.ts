@@ -4,6 +4,10 @@ import { VendorType } from '@prisma/client';
 export class UpdateVendorDto {
   @IsOptional()
   @IsString()
+  vendorCode?: string;
+
+  @IsOptional()
+  @IsString()
   vendorName?: string;
 
   @IsOptional()
