@@ -5,6 +5,7 @@ import { Table, Input, Select, Button, Card, Typography, Modal, Form, Space, App
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { contractsApi, vendorsApi, tenderTypesApi } from '@/services/endpoints';
 import { Contract, Vendor, TenderType, PaginatedResponse } from '@/types';
+import { useNavigationStore } from '@/store/navigation';
 
 export default function ContractsPage() {
   const { message: messageApi } = App.useApp();
@@ -18,6 +19,7 @@ export default function ContractsPage() {
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [tenderTypes, setTenderTypes] = useState<TenderType[]>([]);
   const [form] = Form.useForm();
+  const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
   const fetchData = async (p = page, s = search, st = statusFilter) => {
     setLoading(true);
@@ -25,7 +27,7 @@ export default function ContractsPage() {
       const { data: res } = await contractsApi.list({ page: p, limit: 20, search: s || undefined, status: st || undefined });
       setData(res);
     } catch { messageApi.error('Failed to load contracts'); }
-    finally { setLoading(false); }
+    finally { setLoading(false); finishNavigation(); }
   };
 
   const fetchDropdowns = async () => {

@@ -5,6 +5,7 @@ import { Table, Input, Button, Card, Typography, Modal, Form, Space, App, Tag, I
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { sitesApi } from '@/services/endpoints';
 import { SiteLocation, PaginatedResponse } from '@/types';
+import { useNavigationStore } from '@/store/navigation';
 
 export default function SitesPage() {
   const { message: messageApi } = App.useApp();
@@ -15,6 +16,7 @@ export default function SitesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingSite, setEditingSite] = useState<SiteLocation | null>(null);
   const [form] = Form.useForm();
+  const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
   const fetchData = async (p = page, s = search) => {
     setLoading(true);
@@ -22,7 +24,7 @@ export default function SitesPage() {
       const { data: res } = await sitesApi.list({ page: p, limit: 20, search: s || undefined });
       setData(res);
     } catch { messageApi.error('Failed to load sites'); }
-    finally { setLoading(false); }
+    finally { setLoading(false); finishNavigation(); }
   };
 
   useEffect(() => { fetchData(); }, []);

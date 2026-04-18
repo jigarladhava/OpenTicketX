@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Table, Card, Typography, Tag, Select, Button, Modal, Input, Space, App, Descriptions } from 'antd';
 import { penaltiesApi } from '@/services/endpoints';
 import { PenaltyCalculation, PaginatedResponse } from '@/types';
+import { useNavigationStore } from '@/store/navigation';
 
 const statusColors: Record<string, string> = {
   DRAFT: 'default',
@@ -20,6 +21,7 @@ export default function PenaltiesPage() {
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);
   const [billingCycle, setBillingCycle] = useState('');
+  const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [reviewTarget, setReviewTarget] = useState<PenaltyCalculation | null>(null);
@@ -46,6 +48,7 @@ export default function PenaltiesPage() {
       messageApi.error('Failed to load penalties');
     } finally {
       setLoading(false);
+      finishNavigation();
     }
   };
 

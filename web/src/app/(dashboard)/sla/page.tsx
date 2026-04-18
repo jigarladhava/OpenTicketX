@@ -7,6 +7,7 @@ import { ticketsApi } from '@/services/endpoints';
 import { Ticket, PaginatedResponse, SlaStatus } from '@/types';
 import TicketStatusTag from '@/components/common/TicketStatusTag';
 import PriorityBadge from '@/components/common/PriorityBadge';
+import { useNavigationStore } from '@/store/navigation';
 
 const SLA_STATUS_COLOR: Record<SlaStatus, string> = {
   ON_TRACK: 'green',
@@ -23,6 +24,7 @@ export default function SlaMonitorPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [slaFilter, setSlaFilter] = useState<SlaStatus | undefined>();
+  const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
   const fetchData = async (p = page, status?: SlaStatus) => {
     setLoading(true);
@@ -39,6 +41,7 @@ export default function SlaMonitorPage() {
       messageApi.error('Failed to load SLA data');
     } finally {
       setLoading(false);
+      finishNavigation();
     }
   };
 

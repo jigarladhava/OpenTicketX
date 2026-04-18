@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import Link from 'next/link';
 import { Layout, Menu, Avatar, Dropdown, Badge, theme } from 'antd';
 import {
   DashboardOutlined,
@@ -21,21 +22,22 @@ import {
   MenuUnfoldOutlined,
 } from '@ant-design/icons';
 import { useAuthStore } from '@/store/auth';
+import { useNavigationStore } from '@/store/navigation';
 
 const { Header, Sider, Content } = Layout;
 
-const menuItems = [
-  { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
-  { key: '/tickets', icon: <TagOutlined />, label: 'Tickets' },
-  { key: '/vendors', icon: <TeamOutlined />, label: 'Vendors' },
-  { key: '/contracts', icon: <FileTextOutlined />, label: 'Contracts' },
-  { key: '/sites', icon: <EnvironmentOutlined />, label: 'Sites' },
-  { key: '/instruments', icon: <ToolOutlined />, label: 'Instruments' },
-  { key: '/sla', icon: <AlertOutlined />, label: 'SLA Monitoring' },
-  { key: '/penalties', icon: <DollarOutlined />, label: 'Penalties' },
-  { key: '/reports', icon: <BarChartOutlined />, label: 'Reports' },
-  { key: '/users', icon: <UserOutlined />, label: 'Users' },
-  { key: '/settings', icon: <SettingOutlined />, label: 'Settings' },
+const menuConfig = [
+  { key: '/dashboard', icon: DashboardOutlined, label: 'Dashboard' },
+  { key: '/tickets', icon: TagOutlined, label: 'Tickets' },
+  { key: '/vendors', icon: TeamOutlined, label: 'Vendors' },
+  { key: '/contracts', icon: FileTextOutlined, label: 'Contracts' },
+  { key: '/sites', icon: EnvironmentOutlined, label: 'Sites' },
+  { key: '/instruments', icon: ToolOutlined, label: 'Instruments' },
+  { key: '/sla', icon: AlertOutlined, label: 'SLA Monitoring' },
+  { key: '/penalties', icon: DollarOutlined, label: 'Penalties' },
+  { key: '/reports', icon: BarChartOutlined, label: 'Reports' },
+  { key: '/users', icon: UserOutlined, label: 'Users' },
+  { key: '/settings', icon: SettingOutlined, label: 'Settings' },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -44,8 +46,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const { user, logout } = useAuthStore();
   const { token: themeToken } = theme.useToken();
+  const startNavigation = useNavigationStore((s) => s.startNavigation);
+
+  useEffect(() => {
+    menuConfig.forEach((item) => router.prefetch(item.key));
+  }, [router]);
+
+  const menuItems = menuConfig.map((item) => ({
+    key: item.key,
+    icon: <item.icon />,
+    label: <Link href={item.key}>{item.label}</Link>,
+  }));
 
   const handleMenuClick = ({ key }: { key: string }) => {
+    if (key === pathname) return;
+    startNavigation();
     router.push(key);
   };
 
@@ -63,7 +78,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (key === 'logout') handleLogout();
   };
 
-  const selectedKey = menuItems.find((item) => pathname?.startsWith(item.key))?.key ?? '/dashboard';
+  const selectedKey = menuConfig.find((item) => pathname?.startsWith(item.key))?.key ?? '/dashboard';
 
   return (
     <Layout style={{ minHeight: '100vh' }}>

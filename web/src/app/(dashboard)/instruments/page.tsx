@@ -5,6 +5,7 @@ import { Table, Input, Select, Button, Card, Typography, Modal, Form, Space, App
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { instrumentsApi, sitesApi } from '@/services/endpoints';
 import { Instrument, SiteLocation, PaginatedResponse } from '@/types';
+import { useNavigationStore } from '@/store/navigation';
 
 export default function InstrumentsPage() {
   const { message: messageApi } = App.useApp();
@@ -17,6 +18,7 @@ export default function InstrumentsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingInstrument, setEditingInstrument] = useState<Instrument | null>(null);
   const [form] = Form.useForm();
+  const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
   const fetchData = async (p = page, s = search, t = instrumentType) => {
     setLoading(true);
@@ -32,6 +34,7 @@ export default function InstrumentsPage() {
       messageApi.error('Failed to load instruments');
     } finally {
       setLoading(false);
+      finishNavigation();
     }
   };
 

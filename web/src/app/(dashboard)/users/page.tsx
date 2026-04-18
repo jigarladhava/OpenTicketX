@@ -5,6 +5,7 @@ import { Table, Button, Card, Typography, Modal, Form, Input, Select, Tag, Space
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { usersApi } from '@/services/endpoints';
 import { User, PaginatedResponse } from '@/types';
+import { useNavigationStore } from '@/store/navigation';
 
 export default function UsersPage() {
   const { message: messageApi } = App.useApp();
@@ -15,6 +16,7 @@ export default function UsersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [form] = Form.useForm();
+  const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
   const fetchData = async (p = page, s = search) => {
     setLoading(true);
@@ -25,6 +27,7 @@ export default function UsersPage() {
       messageApi.error('Failed to load users');
     } finally {
       setLoading(false);
+      finishNavigation();
     }
   };
 

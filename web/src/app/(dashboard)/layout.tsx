@@ -4,6 +4,7 @@ import { useAuthStore } from '@/store/auth';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/DashboardLayout';
+import RouteTransition from '@/components/layout/RouteTransition';
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -17,5 +18,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     }
   }, [router, hydrate]);
 
-  return <DashboardLayout>{children}</DashboardLayout>;
+  return (
+    <DashboardLayout>
+      <RouteTransition>{children}</RouteTransition>
+    </DashboardLayout>
+  );
 }

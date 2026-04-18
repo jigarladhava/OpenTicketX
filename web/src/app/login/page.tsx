@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Form, Input, Button, Card, Typography, message, App } from 'antd';
+import { Form, Input, Button, Card, Typography, App } from 'antd';
 import { UserOutlined, LockOutlined } from '@ant-design/icons';
 import { useRouter } from 'next/navigation';
 import { authApi } from '@/services/endpoints';
@@ -20,11 +20,9 @@ export default function LoginPage() {
       setTokens(data.accessToken, data.refreshToken);
       setUser(data.user);
       localStorage.setItem('user', JSON.stringify(data.user));
-      messageApi.success('Login successful');
-      router.push('/dashboard');
+      router.replace('/dashboard');
     } catch (err: any) {
       messageApi.error(err.response?.data?.message || 'Login failed');
-    } finally {
       setLoading(false);
     }
   };

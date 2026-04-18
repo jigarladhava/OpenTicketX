@@ -5,6 +5,7 @@ import { Table, Input, Select, Button, Card, Typography, Modal, Form, Space, App
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { vendorsApi } from '@/services/endpoints';
 import { Vendor, PaginatedResponse } from '@/types';
+import { useNavigationStore } from '@/store/navigation';
 
 export default function VendorsPage() {
   const { message: messageApi } = App.useApp();
@@ -15,6 +16,7 @@ export default function VendorsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingVendor, setEditingVendor] = useState<Vendor | null>(null);
   const [form] = Form.useForm();
+  const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
   const fetchData = async (p = page, s = search) => {
     setLoading(true);
@@ -22,7 +24,7 @@ export default function VendorsPage() {
       const { data: res } = await vendorsApi.list({ page: p, limit: 20, search: s || undefined });
       setData(res);
     } catch { messageApi.error('Failed to load vendors'); }
-    finally { setLoading(false); }
+    finally { setLoading(false); finishNavigation(); }
   };
 
   useEffect(() => { fetchData(); }, []);

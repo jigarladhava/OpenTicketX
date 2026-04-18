@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Tabs, Card, Table, Typography, Statistic, Row, Col, Select, Tag, Space, App, Spin } from 'antd';
 import { reportsApi } from '@/services/endpoints';
 import { Ticket } from '@/types';
+import { useNavigationStore } from '@/store/navigation';
 
 const { Title } = Typography;
 
@@ -39,6 +40,7 @@ interface VendorPerformanceRecord {
 
 export default function ReportsPage() {
   const { message: messageApi } = App.useApp();
+  const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
   const [slaData, setSlaData] = useState<SlaBreachRecord[]>([]);
   const [slaLoading, setSlaLoading] = useState(false);
@@ -54,7 +56,6 @@ export default function ReportsPage() {
     setSlaLoading(true);
     try {
       const { data: res } = await reportsApi.slaBreach();
-      // Backend returns { totalBreached, avgBreachHours, tickets }
       const tickets: SlaBreachRecord[] = res?.tickets ?? [];
       setSlaData(tickets);
       setSlaStats({
@@ -65,6 +66,7 @@ export default function ReportsPage() {
       messageApi.error('Failed to load SLA breach report');
     } finally {
       setSlaLoading(false);
+      finishNavigation();
     }
   };
 

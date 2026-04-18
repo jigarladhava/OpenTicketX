@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Row, Col, Card, Statistic, Table, Tag, Typography, Spin } from 'antd';
+import { Row, Col, Card, Statistic, Table, Tag, Typography } from 'antd';
 import {
   TagOutlined,
   AlertOutlined,
@@ -13,20 +13,24 @@ import { DashboardStats, Ticket } from '@/types';
 import TicketStatusTag from '@/components/common/TicketStatusTag';
 import SlaStatusBadge from '@/components/common/SlaStatusBadge';
 import PriorityBadge from '@/components/common/PriorityBadge';
+import PageSkeleton from '@/components/common/PageSkeleton';
+import { useNavigationStore } from '@/store/navigation';
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
   useEffect(() => {
     dashboardApi.stats().then(({ data }) => {
       setStats(data);
       setLoading(false);
-    }).catch(() => setLoading(false));
-  }, []);
+      finishNavigation();
+    }).catch(() => { setLoading(false); finishNavigation(); });
+  }, [finishNavigation]);
 
   if (loading) {
-    return <div style={{ textAlign: 'center', padding: 100 }}><Spin size="large" /></div>;
+    return <PageSkeleton variant="stats-and-table" />;
   }
 
   if (!stats) return <div>Failed to load dashboard</div>;

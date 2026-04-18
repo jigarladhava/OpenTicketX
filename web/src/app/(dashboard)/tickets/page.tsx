@@ -9,6 +9,7 @@ import { Ticket, PaginatedResponse, TicketStatus, Priority, SlaStatus } from '@/
 import TicketStatusTag from '@/components/common/TicketStatusTag';
 import SlaStatusBadge from '@/components/common/SlaStatusBadge';
 import PriorityBadge from '@/components/common/PriorityBadge';
+import { useNavigationStore } from '@/store/navigation';
 
 const { RangePicker } = DatePicker;
 
@@ -19,6 +20,7 @@ export default function TicketsListPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<any>({});
+  const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
   const fetchData = async (p = page, f = filters) => {
     setLoading(true);
@@ -29,6 +31,7 @@ export default function TicketsListPage() {
       messageApi.error('Failed to load tickets');
     } finally {
       setLoading(false);
+      finishNavigation();
     }
   };
 
