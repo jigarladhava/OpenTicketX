@@ -26,7 +26,7 @@ export default function SlaMonitorPage() {
   const [slaFilter, setSlaFilter] = useState<SlaStatus | undefined>();
   const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
-  const fetchData = async (p = page, status?: SlaStatus) => {
+  const fetchData = async (p = 1, status?: SlaStatus) => {
     setLoading(true);
     try {
       const params: any = {
@@ -52,7 +52,6 @@ export default function SlaMonitorPage() {
     setPage(1);
     fetchData(1, value);
   };
-
   const columns = [
     {
       title: 'Ticket #',

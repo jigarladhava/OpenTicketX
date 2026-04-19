@@ -52,7 +52,23 @@ export class TicketsService {
     const skip = (page - 1) * limit;
 
     const where: any = {};
-    if (filters?.status) where.status = filters.status;
+    if (filters?.status) {
+      const raw = String(filters.status);
+      if (raw.includes('!') || raw.includes(',')) {
+        const parts = raw.split(',').map((s) => s.trim());
+        const excluded = parts.filter((s) => s.startsWith('!')).map((s) => s.slice(1));
+        const included = parts.filter((s) => !s.startsWith('!'));
+        if (excluded.length > 0 && included.length === 0) {
+          where.status = { notIn: excluded };
+        } else if (included.length > 0 && excluded.length === 0) {
+          where.status = { in: included };
+        } else if (included.length > 0 && excluded.length > 0) {
+          where.status = { in: included };
+        }
+      } else {
+        where.status = raw;
+      }
+    }
     if (filters?.priority) where.priority = filters.priority;
     if (filters?.contractId) where.contractId = filters.contractId;
     if (filters?.vendorId) where.vendorId = filters.vendorId;
