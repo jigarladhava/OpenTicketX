@@ -39,6 +39,17 @@ mobile/.packages
 mobile/build/
 mobile/.flutter-plugins
 mobile/.flutter-plugins-dependencies
+mobile/ios/
+
+# Android
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+mobile/android/.externalNativeBuild/
+mobile/android/.cxx/
+mobile/android/*.iml
+mobile/android/app/*.iml
 
 #
 web/.next/
