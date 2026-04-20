@@ -21,10 +21,12 @@ export default function TicketDetailPage() {
   const [engineers, setEngineers] = useState<User[]>([]);
   const [selectedEngineerId, setSelectedEngineerId] = useState<string | null>(null);
   const [assigning, setAssigning] = useState(false);
+  const [assignmentHistory, setAssignmentHistory] = useState<any[]>([]);
 
   useEffect(() => {
     if (id) {
       ticketsApi.get(id).then(({ data }) => { setTicket(data); setLoading(false); }).catch(() => { messageApi.error('Failed to load ticket'); setLoading(false); });
+      ticketsApi.getAssignmentHistory(id).then(({ data }) => setAssignmentHistory(data)).catch(() => {});
     }
   }, [id]);
 
@@ -284,6 +286,30 @@ export default function TicketDetailPage() {
                 })) ?? []}
               />
             ),
+          },
+          {
+            key: 'assignments',
+            label: `Assignment History (${assignmentHistory.length})`,
+            children: assignmentHistory.length ? (
+              <Timeline
+                items={assignmentHistory.map((h: any) => ({
+                  color: 'green',
+                  children: (
+                    <div>
+                      <Typography.Text>
+                        {h.unassignedFromName ? `Reassigned from ${h.unassignedFromName} to ` : `Assigned to `}
+                        <Typography.Text strong>{h.assignedToName}</Typography.Text>
+                      </Typography.Text>
+                      <br />
+                      <Typography.Text type="secondary">
+                        By: {h.changedByName} | {new Date(h.createdAt).toLocaleString()}
+                      </Typography.Text>
+                      {h.reason && <><br /><Typography.Text type="secondary">{h.reason}</Typography.Text></>}
+                    </div>
+                  ),
+                }))}
+              />
+            ) : <Typography.Text type="secondary">No assignment history</Typography.Text>,
           },
         ]} />
       </Card>

@@ -215,6 +215,18 @@ export class TicketsService {
     };
   }
 
+  async getAssignmentHistory(ticketId: string) {
+    const ticket = await this.prisma.ticket.findUnique({ where: { id: ticketId } });
+    if (!ticket) throw new NotFoundException(`Ticket ${ticketId} not found`);
+
+    const history = await this.prisma.ticketAssignmentHistory.findMany({
+      where: { ticketId },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return history;
+  }
+
   async getDashboardStats() {
     const [
       totalActive,

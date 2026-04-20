@@ -63,6 +63,7 @@ export const ticketsApi = {
   resumeSla: (id: string, resumeReason?: string) => apiClient.post(`/tickets/${id}/resume-sla`, { resumeReason }),
   getSlaTimers: (id: string) => apiClient.get(`/tickets/${id}/sla-timers`),
   getSlaEvents: (id: string, params?: any) => apiClient.get(`/tickets/${id}/sla-events`, { params }),
+  getAssignmentHistory: (id: string) => apiClient.get(`/tickets/${id}/assignment-history`),
   dashboard: () => apiClient.get<DashboardStats>('/tickets/dashboard'),
 };
 

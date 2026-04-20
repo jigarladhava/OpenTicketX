@@ -223,6 +223,8 @@ export class UsersService {
       throw new NotFoundException(`Vendor with ID ${dto.newVendorId} not found`);
     }
 
+    const performedBy = await this.prisma.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true } });
+
     const pendingTickets = await this.prisma.ticket.findMany({
       where: {
         assignedFieldEngineerId: userId,
@@ -230,21 +232,46 @@ export class UsersService {
       }
     });
 
+    const assignmentHistoryRecords: any[] = [];
+
     if (pendingTickets.length > 0 && dto.reassignTicketsToUserId) {
       const reassignToUser = await this.prisma.user.findUnique({ where: { id: dto.reassignTicketsToUserId } });
       if (!reassignToUser) {
         throw new NotFoundException(`Reassign user with ID ${dto.reassignTicketsToUserId} not found`);
       }
-      await this.prisma.ticket.updateMany({
-        where: {
-          assignedFieldEngineerId: userId,
-          status: { in: ['ASSIGNED', 'SITE_VISIT_STARTED', 'UNDER_RECTIFICATION', 'WAITING'] }
-        },
-        data: { assignedFieldEngineerId: dto.reassignTicketsToUserId }
-      });
-    }
 
-    if (pendingTickets.length > 0 && !dto.reassignTicketsToUserId) {
+      const reassignToUserInfo = await this.prisma.user.findUnique({ 
+        where: { id: dto.reassignTicketsToUserId }, 
+        select: { firstName: true, lastName: true } 
+      });
+
+      for (const ticket of pendingTickets) {
+        assignmentHistoryRecords.push({
+          ticketId: ticket.id,
+          unassignedFromId: userId,
+          unassignedFromName: performedBy ? `${performedBy.firstName} ${performedBy.lastName}` : userId,
+          assignedToId: dto.reassignTicketsToUserId,
+          assignedToName: reassignToUserInfo ? `${reassignToUserInfo.firstName} ${reassignToUserInfo.lastName}` : dto.reassignTicketsToUserId,
+          changedById: userId,
+          changedByName: performedBy ? `${performedBy.firstName} ${performedBy.lastName}` : userId,
+          reason: `Contractor switched from ${user.contractorUsers[0]?.vendorId || 'none'} to ${dto.newVendorId}`,
+          ticketStatus: ticket.status,
+        });
+      }
+
+      await this.prisma.$transaction([
+        this.prisma.ticket.updateMany({
+          where: {
+            assignedFieldEngineerId: userId,
+            status: { in: ['ASSIGNED', 'SITE_VISIT_STARTED', 'UNDER_RECTIFICATION', 'WAITING'] }
+          },
+          data: { assignedFieldEngineerId: dto.reassignTicketsToUserId }
+        }),
+        ...(assignmentHistoryRecords.length > 0 
+          ? [this.prisma.ticketAssignmentHistory.createMany({ data: assignmentHistoryRecords })]
+          : []),
+      ]);
+    } else if (pendingTickets.length > 0 && !dto.reassignTicketsToUserId) {
       throw new ConflictException(`User has ${pendingTickets.length} pending tickets. Provide reassignTicketsToUserId to reassign them.`);
     }
 

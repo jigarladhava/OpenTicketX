@@ -509,6 +509,7 @@ model Ticket {
   penaltyCalculations   PenaltyCalculation[]
   slaEventLogs          SLAEventLog[]
   proofEvidences        ProofEvidence[]
+  assignmentHistory      TicketAssignmentHistory[]
 
   @@index([contractId, status])
   @@index([assignedFieldEngineerId, status])
@@ -680,6 +681,26 @@ model SLAEventLog {
 
   @@index([ticketId, eventTimestamp])
   @@index([eventType])
+}
+
+model TicketAssignmentHistory {
+  id                 String   @id @default(uuid())
+  ticketId           String
+  assignedToId       String?
+  unassignedFromId   String?
+  assignedToName     String?
+  unassignedFromName String?
+  changedById        String
+  changedByName      String
+  reason             String?
+  ticketStatus       String?
+  createdAt          DateTime @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@index([assignedToId])
+  @@index([changedById])
 }
 
 model Notification {

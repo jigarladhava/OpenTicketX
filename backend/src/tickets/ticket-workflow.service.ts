@@ -44,11 +44,42 @@ export class TicketWorkflowService {
 
     const updateData: any = { status: targetStatus };
     const slaEvents: any[] = [];
+    const assignmentHistoryRecords: any[] = [];
+
+    const oldAssignedId = ticket.assignedFieldEngineerId;
 
     switch (targetStatus) {
       case TicketStatus.ASSIGNED:
         if (assignedFieldEngineerId) {
           updateData.assignedFieldEngineerId = assignedFieldEngineerId;
+          if (oldAssignedId && oldAssignedId !== assignedFieldEngineerId) {
+            const oldUser = await this.prisma.user.findUnique({ where: { id: oldAssignedId }, select: { firstName: true, lastName: true } });
+            const newUser = await this.prisma.user.findUnique({ where: { id: assignedFieldEngineerId }, select: { firstName: true, lastName: true } });
+            const performedBy = await this.prisma.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true } });
+            assignmentHistoryRecords.push({
+              ticketId,
+              unassignedFromId: oldAssignedId,
+              unassignedFromName: oldUser ? `${oldUser.firstName} ${oldUser.lastName}` : oldAssignedId,
+              assignedToId: assignedFieldEngineerId,
+              assignedToName: newUser ? `${newUser.firstName} ${newUser.lastName}` : assignedFieldEngineerId,
+              changedById: userId,
+              changedByName: performedBy ? `${performedBy.firstName} ${performedBy.lastName}` : userId,
+              reason: `Reassigned during status transition: ${ticket.status} → ${targetStatus}`,
+              ticketStatus: targetStatus,
+            });
+          } else if (!oldAssignedId) {
+            const newUser = await this.prisma.user.findUnique({ where: { id: assignedFieldEngineerId }, select: { firstName: true, lastName: true } });
+            const performedBy = await this.prisma.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true } });
+            assignmentHistoryRecords.push({
+              ticketId,
+              assignedToId: assignedFieldEngineerId,
+              assignedToName: newUser ? `${newUser.firstName} ${newUser.lastName}` : assignedFieldEngineerId,
+              changedById: userId,
+              changedByName: performedBy ? `${performedBy.firstName} ${performedBy.lastName}` : userId,
+              reason: `Assigned during status transition: ${ticket.status} → ${targetStatus}`,
+              ticketStatus: targetStatus,
+            });
+          }
         }
         if (ticket.contract?.slaProfile) {
           await this.createSlaTimers(ticketId, ticket.contract.slaProfile.dimensions);
@@ -157,6 +188,9 @@ export class TicketWorkflowService {
       }),
       ...(slaEvents.length > 0
         ? [this.prisma.sLAEventLog.createMany({ data: slaEvents })]
+        : []),
+      ...(assignmentHistoryRecords.length > 0
+        ? [this.prisma.ticketAssignmentHistory.createMany({ data: assignmentHistoryRecords })]
         : []),
     ]);
 

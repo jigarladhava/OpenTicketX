@@ -114,4 +114,10 @@ export class TicketsController {
   getSlaEvents(@Param('id') id: string, @Query() pagination: PaginationDto) {
     return this.ticketsService.getSlaEvents(id, pagination);
   }
+
+  @Get(':id/assignment-history')
+  @ApiOperation({ summary: 'Get assignment history for a ticket' })
+  getAssignmentHistory(@Param('id') id: string) {
+    return this.ticketsService.getAssignmentHistory(id);
+  }
 }
