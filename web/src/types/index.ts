@@ -6,6 +6,7 @@ export interface User {
   phone?: string;
   avatarUrl?: string;
   isActive: boolean;
+  userType?: 'ORGANIZATION' | 'CONTRACTOR';
   roles: { id: string; role: UserRoleType }[];
   createdAt: string;
 }

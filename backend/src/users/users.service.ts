@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../config/prisma.service';
+import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
@@ -35,7 +36,8 @@ export class UsersService {
         phone: u.phone,
         avatarUrl: u.avatarUrl,
         isActive: u.isActive,
-        roles: u.roles.map((r) => r.role),
+        userType: u.userType,
+        roles: u.roles,
         createdAt: u.createdAt,
         updatedAt: u.updatedAt,
       })),
@@ -45,6 +47,44 @@ export class UsersService {
         limit,
         totalPages: Math.ceil(total / limit),
       },
+    };
+  }
+
+  async create(dto: CreateUserDto) {
+    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    if (existing) {
+      throw new ConflictException('Email already in use');
+    }
+
+    const saltRounds = 12;
+    const passwordHash = await bcrypt.hash(dto.password, saltRounds);
+
+    const user = await this.prisma.user.create({
+      data: {
+        email: dto.email,
+        passwordHash,
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        phone: dto.phone,
+        isActive: dto.isActive ?? true,
+        userType: dto.userType ?? 'ORGANIZATION',
+        roles: { create: dto.roles.map((role) => ({ role })) },
+      },
+      include: { roles: true },
+    });
+
+    return {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phone: user.phone,
+      avatarUrl: user.avatarUrl,
+      isActive: user.isActive,
+      userType: user.userType,
+      roles: user.roles,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
     };
   }
 
@@ -66,7 +106,8 @@ export class UsersService {
       phone: user.phone,
       avatarUrl: user.avatarUrl,
       isActive: user.isActive,
-      roles: user.roles.map((r) => r.role),
+      userType: user.userType,
+      roles: user.roles,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
@@ -96,6 +137,7 @@ export class UsersService {
           phone: dto.phone,
           avatarUrl: dto.avatarUrl,
           isActive: dto.isActive,
+          userType: dto.userType,
           roles: { create: dto.roles.map((role) => ({ role })) },
         },
         include: { roles: true },
@@ -110,6 +152,7 @@ export class UsersService {
           phone: dto.phone,
           avatarUrl: dto.avatarUrl,
           isActive: dto.isActive,
+          userType: dto.userType,
         },
       });
     }

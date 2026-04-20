@@ -180,4 +180,75 @@ export class ContractsService {
       orderBy: { calculationDate: 'desc' },
     });
   }
+
+  async getContractUsers(contractId: string) {
+    const contract = await this.prisma.contract.findUnique({ where: { id: contractId } });
+    if (!contract) {
+      throw new NotFoundException(`Contract with ID ${contractId} not found`);
+    }
+
+    const users = await this.prisma.contractUser.findMany({
+      where: { contractId },
+      include: {
+        user: {
+          include: { roles: true },
+        },
+      },
+    });
+
+    return users.map((cu) => ({
+      id: cu.user.id,
+      email: cu.user.email,
+      firstName: cu.user.firstName,
+      lastName: cu.user.lastName,
+      phone: cu.user.phone,
+      isActive: cu.user.isActive,
+      userType: cu.user.userType,
+      roles: cu.user.roles,
+    }));
+  }
+
+  async assignUserToContract(contractId: string, dto: any) {
+    const contract = await this.prisma.contract.findUnique({ where: { id: contractId } });
+    if (!contract) {
+      throw new NotFoundException(`Contract with ID ${contractId} not found`);
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
+    if (!user) {
+      throw new NotFoundException(`User with ID ${dto.userId} not found`);
+    }
+
+    const existing = await this.prisma.contractUser.findUnique({
+      where: {
+        contractId_userId: { contractId, userId: dto.userId },
+      },
+    });
+
+    if (existing) {
+      throw new ConflictException('User is already assigned to this contract');
+    }
+
+    return this.prisma.contractUser.create({
+      data: {
+        contractId,
+        userId: dto.userId,
+      },
+    });
+  }
+
+  async removeUserFromContract(contractId: string, userId: string) {
+    const assignment = await this.prisma.contractUser.findUnique({
+      where: {
+        contractId_userId: { contractId, userId },
+      },
+    });
+
+    if (!assignment) {
+      throw new NotFoundException('User is not assigned to this contract');
+    }
+
+    await this.prisma.contractUser.delete({ where: { id: assignment.id } });
+    return { message: 'User removed from contract successfully' };
+  }
 }

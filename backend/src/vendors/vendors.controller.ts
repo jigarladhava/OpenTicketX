@@ -1,8 +1,9 @@
-import { Controller, Get, Post, Put, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { VendorsService } from './vendors.service';
 import { CreateVendorDto } from './dto/create-vendor.dto';
 import { UpdateVendorDto } from './dto/update-vendor.dto';
+import { AssignUserToContractorDto } from './dto/assign-user-to-contractor.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -47,5 +48,25 @@ export class VendorsController {
   @ApiOperation({ summary: 'Update vendor status' })
   updateStatus(@Param('id') id: string, @Body('status') status: VendorStatus) {
     return this.vendorsService.updateStatus(id, status);
+  }
+
+  @Get(':id/users')
+  @ApiOperation({ summary: 'Get users assigned to contractor' })
+  getContractorUsers(@Param('id') id: string) {
+    return this.vendorsService.getContractorUsers(id);
+  }
+
+  @Post(':id/users')
+  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN, UserRoleType.MANAGER)
+  @ApiOperation({ summary: 'Assign user to contractor' })
+  assignUserToContractor(@Param('id') id: string, @Body() dto: AssignUserToContractorDto) {
+    return this.vendorsService.assignUserToContractor(id, dto);
+  }
+
+  @Delete(':id/users/:userId')
+  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN, UserRoleType.MANAGER)
+  @ApiOperation({ summary: 'Remove user from contractor' })
+  removeUserFromContractor(@Param('id') id: string, @Param('userId') userId: string) {
+    return this.vendorsService.removeUserFromContractor(id, userId);
   }
 }

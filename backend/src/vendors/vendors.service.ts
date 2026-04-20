@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, ConflictException } from '@nestjs/common
 import { PrismaService } from '../config/prisma.service';
 import { CreateVendorDto } from './dto/create-vendor.dto';
 import { UpdateVendorDto } from './dto/update-vendor.dto';
+import { AssignUserToContractorDto } from './dto/assign-user-to-contractor.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { VendorStatus } from '@prisma/client';
 
@@ -81,5 +82,83 @@ export class VendorsService {
       throw new NotFoundException(`Vendor with ID ${id} not found`);
     }
     return this.prisma.vendor.update({ where: { id }, data: { status } });
+  }
+
+  async getContractorUsers(vendorId: string) {
+    const vendor = await this.prisma.vendor.findUnique({ where: { id: vendorId } });
+    if (!vendor) {
+      throw new NotFoundException(`Vendor with ID ${vendorId} not found`);
+    }
+
+    const users = await this.prisma.userContractor.findMany({
+      where: { vendorId },
+      include: {
+        user: {
+          include: { roles: true },
+        },
+      },
+    });
+
+    return users.map((uc) => ({
+      id: uc.user.id,
+      email: uc.user.email,
+      firstName: uc.user.firstName,
+      lastName: uc.user.lastName,
+      phone: uc.user.phone,
+      isActive: uc.user.isActive,
+      userType: uc.user.userType,
+      roles: uc.user.roles,
+      isManager: uc.isManager,
+    }));
+  }
+
+  async assignUserToContractor(vendorId: string, dto: AssignUserToContractorDto) {
+    const vendor = await this.prisma.vendor.findUnique({ where: { id: vendorId } });
+    if (!vendor) {
+      throw new NotFoundException(`Vendor with ID ${vendorId} not found`);
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
+    if (!user) {
+      throw new NotFoundException(`User with ID ${dto.userId} not found`);
+    }
+
+    const existing = await this.prisma.userContractor.findUnique({
+      where: {
+        userId_vendorId: { userId: dto.userId, vendorId },
+      },
+    });
+
+    if (existing) {
+      // Update existing assignment
+      return this.prisma.userContractor.update({
+        where: { id: existing.id },
+        data: { isManager: dto.isManager ?? false },
+      });
+    }
+
+    // Create new assignment
+    return this.prisma.userContractor.create({
+      data: {
+        userId: dto.userId,
+        vendorId,
+        isManager: dto.isManager ?? false,
+      },
+    });
+  }
+
+  async removeUserFromContractor(vendorId: string, userId: string) {
+    const assignment = await this.prisma.userContractor.findUnique({
+      where: {
+        userId_vendorId: { userId, vendorId },
+      },
+    });
+
+    if (!assignment) {
+      throw new NotFoundException('User is not assigned to this contractor');
+    }
+
+    await this.prisma.userContractor.delete({ where: { id: assignment.id } });
+    return { message: 'User removed from contractor successfully' };
   }
 }

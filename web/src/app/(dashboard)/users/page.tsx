@@ -57,7 +57,11 @@ export default function UsersPage() {
 
   const handleEdit = (user: User) => {
     setEditingUser(user);
-    form.setFieldsValue({ ...user, roles: user.roles?.map((r) => r.role) });
+    form.setFieldsValue({ 
+      ...user, 
+      roles: user.roles?.map((r) => r.role),
+      userType: user.userType || 'ORGANIZATION',
+    });
     setModalOpen(true);
   };
 
@@ -67,12 +71,18 @@ export default function UsersPage() {
     { title: 'Last Name', dataIndex: 'lastName', key: 'lastName' },
     { title: 'Phone', dataIndex: 'phone', key: 'phone' },
     {
+      title: 'Type',
+      dataIndex: 'userType',
+      key: 'userType',
+      render: (type: string) => <Tag color={type === 'ORGANIZATION' ? 'blue' : 'green'}>{type || 'ORGANIZATION'}</Tag>,
+    },
+    {
       title: 'Roles',
       dataIndex: 'roles',
       key: 'roles',
       render: (roles: User['roles']) => (
         <Space size={[0, 4]} wrap>
-          {roles?.map((r) => <Tag key={r.id} color="blue">{r.role}</Tag>)}
+          {roles?.map((r) => <Tag key={r.id} color="purple">{r.role}</Tag>)}
         </Space>
       ),
     },
@@ -172,6 +182,44 @@ export default function UsersPage() {
           </Form.Item>
           <Form.Item name="phone" label="Phone">
             <Input />
+          </Form.Item>
+          <Form.Item 
+            name="userType" 
+            label="User Type" 
+            initialValue="ORGANIZATION"
+            rules={[{ required: true }]}
+          >
+            <Select
+              options={[
+                { value: 'ORGANIZATION', label: 'Organization Employee' },
+                { value: 'CONTRACTOR', label: 'Contractor Employee' },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item 
+            name="roles" 
+            label="Roles" 
+            rules={[{ required: true, message: 'At least one role is required' }]}
+          >
+            <Select
+              mode="multiple"
+              placeholder="Select roles"
+              options={[
+                { value: 'SUPER_ADMIN', label: 'Super Admin' },
+                { value: 'ADMIN', label: 'Admin' },
+                { value: 'MANAGER', label: 'Manager' },
+                { value: 'FIELD_ENGINEER', label: 'Field Engineer' },
+                { value: 'VIEWER', label: 'Viewer' },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item name="isActive" label="Status" initialValue={true}>
+            <Select
+              options={[
+                { value: true, label: 'Active' },
+                { value: false, label: 'Inactive' },
+              ]}
+            />
           </Form.Item>
         </Form>
       </Modal>

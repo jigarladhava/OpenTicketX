@@ -1,9 +1,10 @@
-import { Controller, Get, Post, Put, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ContractsService } from './contracts.service';
 import { CreateContractDto } from './dto/create-contract.dto';
 import { UpdateContractDto } from './dto/update-contract.dto';
 import { CreatePenaltyRuleDto } from './dto/create-penalty-rule.dto';
+import { AssignUserToContractDto } from './dto/assign-user-to-contract.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -61,5 +62,25 @@ export class ContractsController {
   @ApiOperation({ summary: 'Get penalties for a contract' })
   getPenalties(@Param('id') id: string) {
     return this.contractsService.getPenalties(id);
+  }
+
+  @Get(':id/users')
+  @ApiOperation({ summary: 'Get organization engineers assigned to contract' })
+  getContractUsers(@Param('id') id: string) {
+    return this.contractsService.getContractUsers(id);
+  }
+
+  @Post(':id/users')
+  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN, UserRoleType.MANAGER)
+  @ApiOperation({ summary: 'Assign organization engineer to contract' })
+  assignUserToContract(@Param('id') id: string, @Body() dto: AssignUserToContractDto) {
+    return this.contractsService.assignUserToContract(id, dto);
+  }
+
+  @Delete(':id/users/:userId')
+  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN, UserRoleType.MANAGER)
+  @ApiOperation({ summary: 'Remove organization engineer from contract' })
+  removeUserFromContract(@Param('id') id: string, @Param('userId') userId: string) {
+    return this.contractsService.removeUserFromContract(id, userId);
   }
 }

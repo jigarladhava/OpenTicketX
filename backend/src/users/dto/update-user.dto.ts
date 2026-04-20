@@ -1,5 +1,5 @@
-import { IsEmail, IsString, IsOptional, IsBoolean, IsArray } from 'class-validator';
-import { UserRoleType } from '@prisma/client';
+import { IsEmail, IsString, IsOptional, IsBoolean, IsArray, IsEnum } from 'class-validator';
+import { UserRoleType, UserType } from '@prisma/client';
 
 export class UpdateUserDto {
   @IsOptional()
@@ -29,4 +29,8 @@ export class UpdateUserDto {
   @IsOptional()
   @IsArray()
   roles?: UserRoleType[];
+
+  @IsOptional()
+  @IsEnum(UserType)
+  userType?: UserType;
 }

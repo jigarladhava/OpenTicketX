@@ -15,6 +15,11 @@ enum UserRoleType {
   VIEWER
 }
 
+enum UserType {
+  ORGANIZATION
+  CONTRACTOR
+}
+
 enum VendorType {
   CONTRACTOR
   OEM
@@ -151,19 +156,23 @@ model User {
   phone        String?
   avatarUrl    String?
   isActive     Boolean  @default(true)
+  userType     UserType @default(ORGANIZATION)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  roles           UserRole[]
-  assignedTickets Ticket[]       @relation("AssignedFieldEngineer")
-  reviewedPenalty PenaltyCalculation[]
-  createdTickets  Ticket[]       @relation("TicketCreator")
-  siteVisits      SiteVisit[]
-  notifications   Notification[]
-  refreshTokens   RefreshToken[]
+  roles               UserRole[]
+  assignedTickets     Ticket[]             @relation("AssignedFieldEngineer")
+  reviewedPenalty     PenaltyCalculation[]
+  createdTickets      Ticket[]             @relation("TicketCreator")
+  siteVisits          SiteVisit[]
+  notifications       Notification[]
+  refreshTokens       RefreshToken[]
+  contractorUsers     UserContractor[]
+  contractAssignments ContractUser[]
 
   @@index([email])
   @@index([isActive])
+  @@index([userType])
 }
 
 model UserRole {
@@ -174,6 +183,38 @@ model UserRole {
 
   @@unique([userId, role])
   @@index([role])
+}
+
+// Many-to-Many: Users and Contractors (for contractor employees)
+model UserContractor {
+  id        String   @id @default(uuid())
+  userId    String
+  vendorId  String
+  isManager Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, vendorId])
+  @@index([userId])
+  @@index([vendorId])
+  @@index([isManager])
+}
+
+// Many-to-Many: Organization Engineers and Contracts
+model ContractUser {
+  id         String   @id @default(uuid())
+  contractId String
+  userId     String
+  createdAt  DateTime @default(now())
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([contractId, userId])
+  @@index([contractId])
+  @@index([userId])
 }
 
 model RefreshToken {
@@ -206,21 +247,22 @@ model Vendor {
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
-  contracts Contract[]
-  tickets   Ticket[]
+  contracts       Contract[]
+  tickets         Ticket[]
+  contractorUsers UserContractor[]
 
   @@index([status])
   @@index([vendorType])
 }
 
 model TenderType {
-  id              String   @id @default(uuid())
-  tenderCode      String   @unique
-  tenderName      String
-  description     String?
-  isActive        Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id          String   @id @default(uuid())
+  tenderCode  String   @unique
+  tenderName  String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   contracts             Contract[]
   tenderInstrumentTypes TenderInstrumentType[]
@@ -229,7 +271,7 @@ model TenderType {
 }
 
 model TenderInstrumentType {
-  id             String   @id @default(uuid())
+  id             String     @id @default(uuid())
   tenderTypeId   String
   instrumentType String
   description    String?
@@ -278,7 +320,7 @@ model Instrument {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  siteLocation        SiteLocation           @relation(fields: [siteLocationId], references: [id])
+  siteLocation        SiteLocation         @relation(fields: [siteLocationId], references: [id])
   ticketInstruments   TicketInstrument[]
   contractInstruments ContractInstrument[]
 
@@ -307,7 +349,7 @@ model SLADimension {
   profileId       String
   dimensionName   String
   targetHours     Float
-  calculationType CalculationType  @default(CALENDAR_HOURS)
+  calculationType CalculationType @default(CALENDAR_HOURS)
   warningPercent  Float           @default(80)
   sortOrder       Int             @default(0)
   isActive        Boolean         @default(true)
@@ -345,21 +387,21 @@ model DailySchedule {
 }
 
 model Contract {
-  id                    String          @id @default(uuid())
-  contractNumber        String          @unique
+  id                    String         @id @default(uuid())
+  contractNumber        String         @unique
   contractName          String
   vendorId              String
   tenderTypeId          String
   startDate             DateTime
   endDate               DateTime
-  contractValue         Decimal?        @db.Decimal(15, 2)
-  status                ContractStatus  @default(DRAFT)
+  contractValue         Decimal?       @db.Decimal(15, 2)
+  status                ContractStatus @default(DRAFT)
   slaProfileId          String?
   workingHoursProfileId String?
-  maxPenaltyCapPercent  Float           @default(10)
+  maxPenaltyCapPercent  Float          @default(10)
   description           String?
-  createdAt             DateTime        @default(now())
-  updatedAt             DateTime        @updatedAt
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
 
   vendor              Vendor                @relation(fields: [vendorId], references: [id])
   tenderType          TenderType            @relation(fields: [tenderTypeId], references: [id])
@@ -370,6 +412,7 @@ model Contract {
   penaltyRules        ContractPenaltyRule[]
   tickets             Ticket[]
   penaltyCalculations PenaltyCalculation[]
+  contractUsers       ContractUser[]
 
   @@index([vendorId])
   @@index([status])
@@ -401,15 +444,15 @@ model ContractInstrument {
 }
 
 model ContractPenaltyRule {
-  id               String                @id @default(uuid())
+  id               String                 @id @default(uuid())
   contractId       String
   penaltyCategory  PenaltyCategory
   calculationType  PenaltyCalculationType
-  rate             Decimal               @db.Decimal(15, 2)
-  gracePeriodHours Float                 @default(0)
+  rate             Decimal                @db.Decimal(15, 2)
+  gracePeriodHours Float                  @default(0)
   description      String?
-  isActive         Boolean               @default(true)
-  contract         Contract              @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  isActive         Boolean                @default(true)
+  contract         Contract               @relation(fields: [contractId], references: [id], onDelete: Cascade)
   slabs            PenaltySlab[]
 
   @@index([contractId])
@@ -453,19 +496,19 @@ model Ticket {
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
 
-  contract               Contract           @relation(fields: [contractId], references: [id])
-  vendor                 Vendor?            @relation(fields: [vendorId], references: [id])
-  siteLocation           SiteLocation?      @relation(fields: [siteLocationId], references: [id])
-  assignedFieldEngineer  User?              @relation("AssignedFieldEngineer", fields: [assignedFieldEngineerId], references: [id])
-  slaProfile             SLAProfile?        @relation(fields: [slaProfileId], references: [id])
-  createdBy              User               @relation("TicketCreator", fields: [createdById], references: [id])
-  instruments            TicketInstrument[]
-  slaTimers              TicketSLATimer[]
-  siteVisits             SiteVisit[]
-  ticketPenalties        TicketPenalty[]
-  penaltyCalculations    PenaltyCalculation[]
-  slaEventLogs           SLAEventLog[]
-  proofEvidences         ProofEvidence[]
+  contract              Contract             @relation(fields: [contractId], references: [id])
+  vendor                Vendor?              @relation(fields: [vendorId], references: [id])
+  siteLocation          SiteLocation?        @relation(fields: [siteLocationId], references: [id])
+  assignedFieldEngineer User?                @relation("AssignedFieldEngineer", fields: [assignedFieldEngineerId], references: [id])
+  slaProfile            SLAProfile?          @relation(fields: [slaProfileId], references: [id])
+  createdBy             User                 @relation("TicketCreator", fields: [createdById], references: [id])
+  instruments           TicketInstrument[]
+  slaTimers             TicketSLATimer[]
+  siteVisits            SiteVisit[]
+  ticketPenalties       TicketPenalty[]
+  penaltyCalculations   PenaltyCalculation[]
+  slaEventLogs          SLAEventLog[]
+  proofEvidences        ProofEvidence[]
 
   @@index([contractId, status])
   @@index([assignedFieldEngineerId, status])
@@ -505,7 +548,7 @@ model TicketSLATimer {
 }
 
 model SiteVisit {
-  id                String   @id @default(uuid())
+  id                String    @id @default(uuid())
   ticketId          String
   engineerId        String
   checkInTime       DateTime?
@@ -520,8 +563,8 @@ model SiteVisit {
   partsUsed         String?
   nextAction        String?
   remarks           String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   ticket         Ticket          @relation(fields: [ticketId], references: [id])
   engineer       User            @relation(fields: [engineerId], references: [id])
@@ -581,10 +624,10 @@ model PenaltyCalculation {
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
-  ticket         Ticket          @relation(fields: [ticketId], references: [id])
-  contract       Contract        @relation(fields: [contractId], references: [id])
-  reviewedBy     User?           @relation(fields: [reviewedById], references: [id])
-  items          PenaltyItem[]
+  ticket          Ticket          @relation(fields: [ticketId], references: [id])
+  contract        Contract        @relation(fields: [contractId], references: [id])
+  reviewedBy      User?           @relation(fields: [reviewedById], references: [id])
+  items           PenaltyItem[]
   ticketPenalties TicketPenalty[]
 
   @@index([contractId, billingCycle])
@@ -608,10 +651,10 @@ model PenaltyItem {
 }
 
 model TicketPenalty {
-  id                   String   @id @default(uuid())
+  id                   String             @id @default(uuid())
   ticketId             String
   penaltyCalculationId String
-  ticket               Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticket               Ticket             @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   penaltyCalculation   PenaltyCalculation @relation(fields: [penaltyCalculationId], references: [id])
 
   @@unique([ticketId, penaltyCalculationId])
