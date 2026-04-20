@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Table, Input, Select, Button, Card, Typography, Modal, Form, Space, App, Tag } from 'antd';
-import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { Table, Input, Select, Button, Card, Typography, Modal, Form, Space, App, Tag, Drawer } from 'antd';
+import { PlusOutlined, SearchOutlined, SettingOutlined } from '@ant-design/icons';
 import { contractsApi, vendorsApi, tenderTypesApi, slaProfilesApi } from '@/services/endpoints';
 import { Contract, Vendor, TenderType, PaginatedResponse, SLAProfile } from '@/types';
 import { useNavigationStore } from '@/store/navigation';
+import ContractPenaltyRules from '@/components/contracts/ContractPenaltyRules';
 
 export default function ContractsPage() {
   const { message: messageApi } = App.useApp();
@@ -19,6 +20,8 @@ export default function ContractsPage() {
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [tenderTypes, setTenderTypes] = useState<TenderType[]>([]);
   const [slaProfiles, setSlaProfiles] = useState<SLAProfile[]>([]);
+  const [penaltyRulesDrawer, setPenaltyRulesDrawer] = useState(false);
+  const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
   const [form] = Form.useForm();
   const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
@@ -93,10 +96,16 @@ export default function ContractsPage() {
       title: 'Actions', key: 'actions', render: (_: any, r: Contract) => (
         <Space>
           <a onClick={() => handleEdit(r)}>Edit</a>
+          <a onClick={() => { setSelectedContractId(r.id); setPenaltyRulesDrawer(true); }}><SettingOutlined /></a>
         </Space>
       ),
     },
   ];
+
+  const handleOpenPenaltyRules = (contractId: string) => {
+    setSelectedContractId(contractId);
+    setPenaltyRulesDrawer(true);
+  };
 
   return (
     <div>
@@ -153,6 +162,16 @@ export default function ContractsPage() {
           <Form.Item name="description" label="Description"><Input.TextArea rows={3} /></Form.Item>
         </Form>
       </Modal>
+
+      <Drawer
+        title="Contract Penalty Rules"
+        placement="right"
+        width={700}
+        open={penaltyRulesDrawer}
+        onClose={() => { setPenaltyRulesDrawer(false); setSelectedContractId(null); }}
+      >
+        {selectedContractId && <ContractPenaltyRules contractId={selectedContractId} />}
+      </Drawer>
     </div>
   );
 }

@@ -106,6 +106,12 @@ enum PenaltyCategory {
   MANPOWER_SHORTFALL
   INSURANCE_DELAY
   SPARE_NON_REPLENISHMENT
+  MTTR_DELAY
+  REPAIR_TIME_DELAY
+  REPLACEMENT_TIME_DELAY
+  UPTIME_BELOW_98
+  RESPONSE_TIME_DELAY
+  CUSTOM
 }
 
 enum PenaltyCalculationType {
@@ -113,6 +119,8 @@ enum PenaltyCalculationType {
   SLAB_BASED
   FIXED
   PERCENTAGE
+  WORKING_HOURS
+  CALENDAR_HOURS
 }
 
 enum ProofType {
@@ -444,16 +452,19 @@ model ContractInstrument {
 }
 
 model ContractPenaltyRule {
-  id               String                 @id @default(uuid())
-  contractId       String
-  penaltyCategory  PenaltyCategory
+  id                String                 @id @default(uuid())
+  contractId        String
+  penaltyCategory   PenaltyCategory
   calculationType  PenaltyCalculationType
-  rate             Decimal                @db.Decimal(15, 2)
-  gracePeriodHours Float                  @default(0)
-  description      String?
-  isActive         Boolean                @default(true)
-  contract         Contract               @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  slabs            PenaltySlab[]
+  rate              Decimal                @db.Decimal(15, 2)
+  gracePeriodHours  Float                  @default(0)
+  targetHours       Float?                @default(4)
+  workingHoursOnly  Boolean                @default(false)
+  customLabel       String?
+  description       String?
+  isActive          Boolean                @default(true)
+  contract          Contract               @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  slabs             PenaltySlab[]
 
   @@index([contractId])
   @@index([penaltyCategory])
@@ -465,6 +476,7 @@ model PenaltySlab {
   fromHours     Float
   toHours       Float?
   rate          Decimal             @db.Decimal(15, 2)
+  isPerDayRate  Boolean             @default(false)
   penaltyRule   ContractPenaltyRule @relation(fields: [penaltyRuleId], references: [id], onDelete: Cascade)
 
   @@index([penaltyRuleId])
