@@ -388,10 +388,13 @@ export default function UsersPage() {
                   filterOption={(input, option) =>
                     (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
                   }
-                  options={vendors.filter(v => v.vendorType === 'CONTRACTOR').map(v => ({
-                    value: v.id,
-                    label: v.vendorName,
-                  }))}
+                  options={vendors
+                    .filter(v => v.vendorType === 'CONTRACTOR' && 
+                      v.id !== switchingUser.contractorUsers?.[0]?.vendorId)
+                    .map(v => ({
+                      value: v.id,
+                      label: v.vendorName,
+                    }))}
                 />
               </Form.Item>
 
