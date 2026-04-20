@@ -83,13 +83,14 @@ export class ContractsService {
     const contract = await this.prisma.contract.findUnique({
       where: { id },
       include: {
-        vendor: true,
+        vendor: { include: { contractorUsers: { include: { user: { include: { roles: true } } } } } },
         tenderType: true,
         slaProfile: { include: { dimensions: true } },
         workingHoursProfile: { include: { schedules: true } },
         sites: { include: { contract: { select: { id: true } } } },
         instruments: { include: { instrument: true } },
         penaltyRules: { include: { slabs: true } },
+        contractUsers: { include: { user: { include: { roles: true } } } },
       },
     });
     if (!contract) {

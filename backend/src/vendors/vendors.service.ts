@@ -60,7 +60,14 @@ export class VendorsService {
   async findOne(id: string) {
     const vendor = await this.prisma.vendor.findUnique({
       where: { id },
-      include: { contracts: true },
+      include: { 
+        contracts: true,
+        contractorUsers: { 
+          include: { 
+            user: { include: { roles: true } }
+          }
+        }
+      },
     });
     if (!vendor) {
       throw new NotFoundException(`Vendor with ID ${id} not found`);

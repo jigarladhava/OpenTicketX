@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Card, Descriptions, Table, Tag, Button, Space, Modal, Input, Select, Typography, Timeline, Tabs, Spin, App, Row, Col, Progress } from 'antd';
+import { Card, Descriptions, Table, Tag, Button, Space, Modal, Input, Select, Typography, Timeline, Tabs, Spin, App, Row, Col, Progress, message } from 'antd';
 import { ArrowLeftOutlined, PauseCircleOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { useRouter, useParams } from 'next/navigation';
-import { ticketsApi } from '@/services/endpoints';
-import { Ticket, SlaTimer } from '@/types';
+import { ticketsApi, contractsApi, usersApi } from '@/services/endpoints';
+import { Ticket, SlaTimer, User } from '@/types';
 import TicketStatusTag from '@/components/common/TicketStatusTag';
 import SlaStatusBadge from '@/components/common/SlaStatusBadge';
 import PriorityBadge from '@/components/common/PriorityBadge';
@@ -17,12 +17,75 @@ export default function TicketDetailPage() {
   const { message: messageApi } = App.useApp();
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [loading, setLoading] = useState(true);
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [engineers, setEngineers] = useState<User[]>([]);
+  const [selectedEngineerId, setSelectedEngineerId] = useState<string | null>(null);
+  const [assigning, setAssigning] = useState(false);
 
   useEffect(() => {
     if (id) {
       ticketsApi.get(id).then(({ data }) => { setTicket(data); setLoading(false); }).catch(() => { messageApi.error('Failed to load ticket'); setLoading(false); });
     }
   }, [id]);
+
+  useEffect(() => {
+    if (ticket?.contractId) {
+      contractsApi.get(ticket.contractId).then(({ data }) => {
+        const contractUsers = (data.contractUsers || []).map((cu: any) => ({
+          id: cu.user.id,
+          firstName: cu.user.firstName,
+          lastName: cu.user.lastName,
+          email: cu.user.email,
+          phone: cu.user.phone,
+          isActive: cu.user.isActive,
+          userType: cu.user.userType,
+          roles: cu.user.roles,
+        }));
+        const vendorUsers = (data.vendor?.contractorUsers || []).map((cu: any) => ({
+          id: cu.user.id,
+          firstName: cu.user.firstName,
+          lastName: cu.user.lastName,
+          email: cu.user.email,
+          phone: cu.user.phone,
+          isActive: cu.user.isActive,
+          userType: cu.user.userType,
+          roles: cu.user.roles,
+          isManager: cu.isManager,
+        }));
+        setEngineers([...contractUsers, ...vendorUsers]);
+      }).catch(() => {
+        usersApi.list({ roles: ['FIELD_ENGINEER'], limit: 100 }).then(({ data }) => {
+          setEngineers(data.data);
+        });
+      });
+    } else {
+      usersApi.list({ roles: ['FIELD_ENGINEER'], limit: 100 }).then(({ data }) => {
+        setEngineers(data.data);
+      });
+    }
+  }, [ticket?.contractId]);
+
+  const handleAssign = async () => {
+    if (!selectedEngineerId) {
+      messageApi.warning('Please select an engineer');
+      return;
+    }
+    setAssigning(true);
+    try {
+      const { data } = await ticketsApi.transitionStatus(id, { 
+        status: 'ASSIGNED', 
+        assignedFieldEngineerId: selectedEngineerId 
+      });
+      setTicket(data);
+      setAssignModalOpen(false);
+      setSelectedEngineerId(null);
+      messageApi.success('Ticket assigned successfully');
+    } catch (e: any) {
+      messageApi.error(e.response?.data?.message || 'Failed to assign ticket');
+    } finally {
+      setAssigning(false);
+    }
+  };
 
   const handleStatusTransition = async (status: string) => {
     try {
@@ -104,7 +167,7 @@ export default function TicketDetailPage() {
               <Button icon={<PauseCircleOutlined />} onClick={handlePauseSla}>Pause SLA</Button>
             )
           )}
-          {ticket.status === 'NEW' && <Button type="primary" onClick={() => handleStatusTransition('ASSIGNED')}>Assign</Button>}
+          {ticket.status === 'NEW' && <Button type="primary" onClick={() => setAssignModalOpen(true)}>Assign</Button>}
           {ticket.status === 'ASSIGNED' && <Button type="primary" onClick={() => handleStatusTransition('SITE_VISIT_STARTED')}>Start Site Visit</Button>}
           {ticket.status === 'SITE_VISIT_STARTED' && <Button type="primary" onClick={() => handleStatusTransition('UNDER_RECTIFICATION')}>Start Rectification</Button>}
           {ticket.status === 'UNDER_RECTIFICATION' && <Button type="primary" onClick={() => handleStatusTransition('RESOLVED')}>Resolve</Button>}
@@ -112,6 +175,32 @@ export default function TicketDetailPage() {
           {ticket.status === 'VERIFIED' && <Button type="primary" onClick={() => handleStatusTransition('CLOSED')}>Close</Button>}
         </Space>
       </div>
+
+      <Modal
+        title="Assign Ticket"
+        open={assignModalOpen}
+        onOk={handleAssign}
+        onCancel={() => { setAssignModalOpen(false); setSelectedEngineerId(null); }}
+        confirmLoading={assigning}
+      >
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ display: 'block', marginBottom: 8, fontWeight: 500 }}>Select Engineer</label>
+          <Select
+            style={{ width: '100%' }}
+            placeholder="Choose an engineer..."
+            value={selectedEngineerId}
+            onChange={setSelectedEngineerId}
+            showSearch
+            filterOption={(input, option) =>
+              (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+            }
+            options={engineers.map((e) => ({
+              value: e.id,
+              label: `${e.firstName} ${e.lastName} (${e.roles?.[0]?.role || 'ENGINEER'})`,
+            }))}
+          />
+        </div>
+      </Modal>
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={14}>
@@ -123,7 +212,7 @@ export default function TicketDetailPage() {
               <Descriptions.Item label="Vendor">{ticket.vendor?.vendorName ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="Site">{ticket.siteLocation?.siteName ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="Failure Type">{ticket.failureType?.replace(/_/g, ' ') ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="Assigned To">{ticket.assignedFieldEngineer ? `${ticket.assignedFieldEngineer.firstName} ${ticket.assignedFieldEngineer.lastName}` : '-'}</Descriptions.Item>
+              <Descriptions.Item label="Assigned To">{ticket.assignedFieldEngineer ? `${ticket.assignedFieldEngineer.firstName} ${ticket.assignedFieldEngineer.lastName}` : <Tag color="red">Unassigned</Tag>}</Descriptions.Item>
               <Descriptions.Item label="Created By">{ticket.createdBy ? `${ticket.createdBy.firstName} ${ticket.createdBy.lastName}` : '-'}</Descriptions.Item>
               <Descriptions.Item label="Created">{new Date(ticket.createdAt).toLocaleString()}</Descriptions.Item>
               {ticket.rootCause && <Descriptions.Item label="Root Cause" span={2}>{ticket.rootCause}</Descriptions.Item>}

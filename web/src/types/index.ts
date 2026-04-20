@@ -8,6 +8,7 @@ export interface User {
   isActive: boolean;
   userType?: 'ORGANIZATION' | 'CONTRACTOR';
   roles: { id: string; role: UserRoleType }[];
+  contractorUsers?: { id: string; userId: string; vendorId: string; isManager: boolean; vendor: Vendor }[];
   createdAt: string;
 }
 
@@ -134,6 +135,7 @@ export interface Vendor {
   ifscCode?: string;
   createdAt: string;
   updatedAt: string;
+  contractorUsers?: { id: string; userId: string; isManager: boolean; user: User }[];
   _count?: { contracts: number; tickets: number };
 }
 
@@ -158,6 +160,7 @@ export interface Contract {
   sites?: any[];
   instruments?: any[];
   penaltyRules?: any[];
+  contractUsers?: { id: string; userId: string; user: User }[];
   _count?: { tickets: number; penaltyCalculations: number };
 }
 

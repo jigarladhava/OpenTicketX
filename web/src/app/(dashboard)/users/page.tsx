@@ -1,20 +1,24 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Table, Button, Card, Typography, Modal, Form, Input, Select, Tag, Space, App } from 'antd';
-import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
-import { usersApi } from '@/services/endpoints';
-import { User, PaginatedResponse } from '@/types';
+import { Table, Button, Card, Typography, Modal, Form, Input, Select, Tag, Space, App, message, List, Popconfirm } from 'antd';
+import { PlusOutlined, SearchOutlined, SwapOutlined, UserSwitchOutlined } from '@ant-design/icons';
+import { usersApi, vendorsApi } from '@/services/endpoints';
+import { User, PaginatedResponse, Vendor } from '@/types';
 import { useNavigationStore } from '@/store/navigation';
 
 export default function UsersPage() {
   const { message: messageApi } = App.useApp();
   const [data, setData] = useState<PaginatedResponse<User> | null>(null);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [switchModalOpen, setSwitchModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [switchingUser, setSwitchingUser] = useState<User | null>(null);
+  const [pendingTickets, setPendingTickets] = useState<any[]>([]);
   const [form] = Form.useForm();
   const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
@@ -31,15 +35,29 @@ export default function UsersPage() {
     }
   };
 
+  const fetchVendors = async () => {
+    try {
+      const { data: res } = await vendorsApi.list({ limit: 100 });
+      setVendors(res.data);
+    } catch {
+      messageApi.error('Failed to load vendors');
+    }
+  };
+
   useEffect(() => {
     fetchData();
+    fetchVendors();
   }, []);
 
   const handleSave = async (values: any) => {
     try {
       if (editingUser) {
-        const updateData = { ...values };
+        const updateData: any = { ...values };
         if (!updateData.password) delete updateData.password;
+        // Don't send vendorId for existing CONTRACTOR users with assignments
+        if (editingUser.contractorUsers?.length && updateData.vendorId) {
+          delete updateData.vendorId;
+        }
         await usersApi.update(editingUser.id, updateData);
         messageApi.success('User updated');
       } else {
@@ -56,13 +74,54 @@ export default function UsersPage() {
   };
 
   const handleEdit = (user: User) => {
-    setEditingUser(user);
-    form.setFieldsValue({ 
-      ...user, 
-      roles: user.roles?.map((r) => r.role),
+    const vendorId = user.contractorUsers?.length > 0 ? user.contractorUsers[0].vendorId : undefined;
+    
+    // Build form values explicitly
+    const formValues = {
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phone: user.phone || undefined,
+      roles: user.roles?.map((r) => r.role) || [],
       userType: user.userType || 'ORGANIZATION',
-    });
+      vendorId: vendorId,
+      isActive: user.isActive !== undefined ? user.isActive : true,
+    };
+    
+    setEditingUser(user);
+    form.setFieldsValue(formValues);
     setModalOpen(true);
+  };
+
+  const handleSwitchContractor = async (user: User) => {
+    setSwitchingUser(user);
+    try {
+      const { data: tickets } = await usersApi.getPendingTickets(user.id);
+      setPendingTickets(tickets);
+    } catch {
+      messageApi.error('Failed to load pending tickets');
+    }
+    setSwitchModalOpen(true);
+  };
+
+  const handleSwitchSubmit = async (newVendorId: string, reassignToUserId?: string) => {
+    if (!switchingUser) return;
+    try {
+      await usersApi.switchContractor(switchingUser.id, { newVendorId, reassignTicketsToUserId: reassignToUserId });
+      messageApi.success('User switched to new contractor');
+      setSwitchModalOpen(false);
+      setSwitchingUser(null);
+      setPendingTickets([]);
+      fetchData();
+    } catch (e: any) {
+      messageApi.error(e.response?.data?.message || 'Failed to switch contractor');
+    }
+  };
+
+  const getCurrentVendorName = (user: User) => {
+    if (!user.contractorUsers?.length) return '-';
+    const vendor = vendors.find(v => v.id === user.contractorUsers?.[0]?.vendorId);
+    return vendor?.vendorName || '-';
   };
 
   const columns = [
@@ -75,6 +134,14 @@ export default function UsersPage() {
       dataIndex: 'userType',
       key: 'userType',
       render: (type: string) => <Tag color={type === 'ORGANIZATION' ? 'blue' : 'green'}>{type || 'ORGANIZATION'}</Tag>,
+    },
+    {
+      title: 'Contractor',
+      key: 'contractor',
+      render: (_: any, r: User) => {
+        if (r.userType !== 'CONTRACTOR') return '-';
+        return getCurrentVendorName(r);
+      },
     },
     {
       title: 'Roles',
@@ -104,6 +171,11 @@ export default function UsersPage() {
       render: (_: any, r: User) => (
         <Space>
           <a onClick={() => handleEdit(r)}>Edit</a>
+          {r.userType === 'CONTRACTOR' && r.isActive && (
+            <a onClick={() => handleSwitchContractor(r)}>
+              <SwapOutlined /> Switch
+            </a>
+          )}
         </Space>
       ),
     },
@@ -156,6 +228,7 @@ export default function UsersPage() {
           size="small"
         />
       </Card>
+
       <Modal
         title={editingUser ? 'Edit User' : 'New User'}
         open={modalOpen}
@@ -196,6 +269,37 @@ export default function UsersPage() {
               ]}
             />
           </Form.Item>
+          <Form.Item shouldUpdate noStyle>
+            {({ getFieldValue }) => (
+              getFieldValue('userType') === 'CONTRACTOR' && (
+                <>
+                  <Form.Item 
+                    name="vendorId" 
+                    label="Contractor / Vendor"
+                    rules={!editingUser?.contractorUsers?.length ? [{ required: true, message: 'Contractor is required for contractor employees' }] : []}
+                  >
+                    <Select
+                      placeholder="Select contractor"
+                      disabled={!!editingUser?.contractorUsers?.length}
+                      showSearch
+                      filterOption={(input, option) =>
+                        (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                      }
+                      options={vendors.filter(v => v.vendorType === 'CONTRACTOR').map(v => ({
+                        value: v.id,
+                        label: v.vendorName,
+                      }))}
+                    />
+                  </Form.Item>
+                  {editingUser?.contractorUsers?.length > 0 && (
+                    <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
+                      To change contractor, use the "Switch" action in the Actions column.
+                    </Typography.Text>
+                  )}
+                </>
+              )
+            )}
+          </Form.Item>
           <Form.Item 
             name="roles" 
             label="Roles" 
@@ -222,6 +326,94 @@ export default function UsersPage() {
             />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title={<Space><UserSwitchOutlined /> Switch Contractor</Space>}
+        open={switchModalOpen}
+        onCancel={() => { setSwitchModalOpen(false); setSwitchingUser(null); setPendingTickets([]); }}
+        footer={null}
+        width={700}
+      >
+        {switchingUser && (
+          <>
+            <Typography.Text strong>User: {switchingUser.firstName} {switchingUser.lastName}</Typography.Text>
+            <br /><br />
+            
+            {pendingTickets.length > 0 && (
+              <>
+                <Typography.Text type="danger">
+                  This user has {pendingTickets.length} pending ticket(s) that must be reassigned:
+                </Typography.Text>
+                <List
+                  size="small"
+                  bordered
+                  dataSource={pendingTickets}
+                  renderItem={(ticket: any) => (
+                    <List.Item>
+                      <Space direction="vertical" size={0}>
+                        <Typography.Text>{ticket.ticketNumber} - {ticket.subject}</Typography.Text>
+                        <Typography.Text type="secondary">
+                          {ticket.contract?.contractName} | {ticket.siteLocation?.siteName} | Status: {ticket.status}
+                        </Typography.Text>
+                      </Space>
+                    </List.Item>
+                  )}
+                  style={{ marginBottom: 16, maxHeight: 200, overflow: 'auto' }}
+                />
+              </>
+            )}
+
+            <Form
+              layout="vertical"
+              onFinish={(values) => handleSwitchSubmit(values.newVendorId, values.reassignToUserId)}
+            >
+              <Form.Item
+                name="newVendorId"
+                label="New Contractor"
+                rules={[{ required: true, message: 'Please select a contractor' }]}
+              >
+                <Select
+                  placeholder="Select new contractor"
+                  showSearch
+                  filterOption={(input, option) =>
+                    (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                  }
+                  options={vendors.filter(v => v.vendorType === 'CONTRACTOR').map(v => ({
+                    value: v.id,
+                    label: v.vendorName,
+                  }))}
+                />
+              </Form.Item>
+
+              {pendingTickets.length > 0 && (
+                <Form.Item
+                  name="reassignToUserId"
+                  label="Reassign pending tickets to"
+                  rules={[{ required: true, message: 'Please select a user to reassign tickets' }]}
+                >
+                  <Select
+                    placeholder="Select engineer to receive tickets"
+                    showSearch
+                    filterOption={(input, option) =>
+                      (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                    }
+                    options={data?.data
+                      .filter(u => u.userType === 'CONTRACTOR' && u.isActive && u.id !== switchingUser.id)
+                      .map(u => ({
+                        value: u.id,
+                        label: `${u.firstName} ${u.lastName}`,
+                      })) || []}
+                  />
+                </Form.Item>
+              )}
+
+              <Button type="primary" htmlType="submit" block>
+                Confirm Switch
+              </Button>
+            </Form>
+          </>
+        )}
       </Modal>
     </div>
   );

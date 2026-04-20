@@ -29,6 +29,9 @@ export const usersApi = {
   get: (id: string) => apiClient.get<User>(`/users/${id}`),
   create: (data: any) => apiClient.post<User>('/users', data),
   update: (id: string, data: any) => apiClient.put<User>(`/users/${id}`, data),
+  getPendingTickets: (id: string) => apiClient.get<any[]>(`/users/${id}/pending-tickets`),
+  switchContractor: (id: string, data: { newVendorId: string; reassignTicketsToUserId?: string }) => 
+    apiClient.put(`/users/${id}/switch-contractor`, data),
 };
 
 export const vendorsApi = {

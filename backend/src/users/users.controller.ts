@@ -9,6 +9,7 @@ import { PaginationDto } from '../common/dto/pagination.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { SwitchContractorDto } from './dto/switch-contractor.dto';
 import { UserRoleType } from '@prisma/client';
 
 @ApiTags('Users')
@@ -50,6 +51,20 @@ export class UsersController {
   @ApiOperation({ summary: 'Update user' })
   update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.usersService.update(id, dto);
+  }
+
+  @Put(':id/switch-contractor')
+  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN)
+  @ApiOperation({ summary: 'Switch user to a different contractor (reassigns pending tickets)' })
+  switchContractor(@Param('id') id: string, @Body() dto: SwitchContractorDto) {
+    return this.usersService.switchContractor(id, dto);
+  }
+
+  @Get(':id/pending-tickets')
+  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN)
+  @ApiOperation({ summary: 'Get pending tickets for a user' })
+  getPendingTickets(@Param('id') id: string) {
+    return this.usersService.getPendingTickets(id);
   }
 
   @Put('me/password')

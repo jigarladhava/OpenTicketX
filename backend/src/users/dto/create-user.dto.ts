@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MinLength, IsOptional, IsArray, IsBoolean, IsEnum } from 'class-validator';
+import { IsEmail, IsString, MinLength, IsOptional, IsArray, IsBoolean, IsEnum, IsUUID } from 'class-validator';
 import { UserRoleType, UserType } from '@prisma/client';
 
 export class CreateUserDto {
@@ -29,4 +29,8 @@ export class CreateUserDto {
   @IsOptional()
   @IsEnum(UserType)
   userType?: UserType;
+
+  @IsOptional()
+  @IsUUID()
+  vendorId?: string;
 }

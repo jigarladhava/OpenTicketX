@@ -3,7 +3,9 @@ import { PrismaService } from '../config/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { SwitchContractorDto } from './dto/switch-contractor.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
+import { TicketStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -22,7 +24,7 @@ export class UsersService {
         skip,
         take: limit,
         orderBy: { [sortBy]: sortOrder },
-        include: { roles: true },
+        include: { roles: true, contractorUsers: { include: { vendor: true } } },
       }),
       this.prisma.user.count(),
     ]);
@@ -38,6 +40,13 @@ export class UsersService {
         isActive: u.isActive,
         userType: u.userType,
         roles: u.roles,
+        contractorUsers: u.contractorUsers?.map(cu => ({
+          id: cu.id,
+          userId: cu.userId,
+          vendorId: cu.vendorId,
+          isManager: cu.isManager,
+          vendor: cu.vendor,
+        })),
         createdAt: u.createdAt,
         updatedAt: u.updatedAt,
       })),
@@ -69,8 +78,9 @@ export class UsersService {
         isActive: dto.isActive ?? true,
         userType: dto.userType ?? 'ORGANIZATION',
         roles: { create: dto.roles.map((role) => ({ role })) },
+        contractorUsers: dto.vendorId ? { create: { vendorId: dto.vendorId } } : undefined,
       },
-      include: { roles: true },
+      include: { roles: true, contractorUsers: { include: { vendor: true } } },
     });
 
     return {
@@ -83,6 +93,13 @@ export class UsersService {
       isActive: user.isActive,
       userType: user.userType,
       roles: user.roles,
+      contractorUsers: user.contractorUsers?.map(cu => ({
+        id: cu.id,
+        userId: cu.userId,
+        vendorId: cu.vendorId,
+        isManager: cu.isManager,
+        vendor: cu.vendor,
+      })),
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
@@ -91,7 +108,7 @@ export class UsersService {
   async findOne(id: string) {
     const user = await this.prisma.user.findUnique({
       where: { id },
-      include: { roles: true },
+      include: { roles: true, contractorUsers: { include: { vendor: true } } },
     });
 
     if (!user) {
@@ -108,13 +125,23 @@ export class UsersService {
       isActive: user.isActive,
       userType: user.userType,
       roles: user.roles,
+      contractorUsers: user.contractorUsers?.map(cu => ({
+        id: cu.id,
+        userId: cu.userId,
+        vendorId: cu.vendorId,
+        isManager: cu.isManager,
+        vendor: cu.vendor,
+      })),
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
   }
 
   async update(id: string, dto: UpdateUserDto) {
-    const user = await this.prisma.user.findUnique({ where: { id } });
+    const user = await this.prisma.user.findUnique({ 
+      where: { id },
+      include: { contractorUsers: { include: { vendor: true } } }
+    });
     if (!user) {
       throw new NotFoundException(`User with ID ${id} not found`);
     }
@@ -126,36 +153,26 @@ export class UsersService {
       }
     }
 
+    const updateData: any = {
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      email: dto.email,
+      phone: dto.phone,
+      avatarUrl: dto.avatarUrl,
+      isActive: dto.isActive,
+      userType: dto.userType,
+    };
+
     if (dto.roles) {
+      updateData.roles = { create: dto.roles.map((role) => ({ role })) };
       await this.prisma.userRole.deleteMany({ where: { userId: id } });
-      await this.prisma.user.update({
-        where: { id },
-        data: {
-          firstName: dto.firstName,
-          lastName: dto.lastName,
-          email: dto.email,
-          phone: dto.phone,
-          avatarUrl: dto.avatarUrl,
-          isActive: dto.isActive,
-          userType: dto.userType,
-          roles: { create: dto.roles.map((role) => ({ role })) },
-        },
-        include: { roles: true },
-      });
-    } else {
-      await this.prisma.user.update({
-        where: { id },
-        data: {
-          firstName: dto.firstName,
-          lastName: dto.lastName,
-          email: dto.email,
-          phone: dto.phone,
-          avatarUrl: dto.avatarUrl,
-          isActive: dto.isActive,
-          userType: dto.userType,
-        },
-      });
     }
+
+    await this.prisma.user.update({
+      where: { id },
+      data: updateData,
+      include: { contractorUsers: { include: { vendor: true } } },
+    });
 
     return this.findOne(id);
   }
@@ -190,5 +207,79 @@ export class UsersService {
 
     await this.prisma.user.delete({ where: { id } });
     return { message: 'User deleted successfully' };
+  }
+
+  async switchContractor(userId: string, dto: SwitchContractorDto) {
+    const user = await this.prisma.user.findUnique({ 
+      where: { id: userId },
+      include: { contractorUsers: true }
+    });
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found`);
+    }
+
+    const vendor = await this.prisma.vendor.findUnique({ where: { id: dto.newVendorId } });
+    if (!vendor) {
+      throw new NotFoundException(`Vendor with ID ${dto.newVendorId} not found`);
+    }
+
+    const pendingTickets = await this.prisma.ticket.findMany({
+      where: {
+        assignedFieldEngineerId: userId,
+        status: { in: ['ASSIGNED', 'SITE_VISIT_STARTED', 'UNDER_RECTIFICATION', 'WAITING'] }
+      }
+    });
+
+    if (pendingTickets.length > 0 && dto.reassignTicketsToUserId) {
+      const reassignToUser = await this.prisma.user.findUnique({ where: { id: dto.reassignTicketsToUserId } });
+      if (!reassignToUser) {
+        throw new NotFoundException(`Reassign user with ID ${dto.reassignTicketsToUserId} not found`);
+      }
+      await this.prisma.ticket.updateMany({
+        where: {
+          assignedFieldEngineerId: userId,
+          status: { in: ['ASSIGNED', 'SITE_VISIT_STARTED', 'UNDER_RECTIFICATION', 'WAITING'] }
+        },
+        data: { assignedFieldEngineerId: dto.reassignTicketsToUserId }
+      });
+    }
+
+    if (pendingTickets.length > 0 && !dto.reassignTicketsToUserId) {
+      throw new ConflictException(`User has ${pendingTickets.length} pending tickets. Provide reassignTicketsToUserId to reassign them.`);
+    }
+
+    if (user.contractorUsers.length > 0) {
+      await this.prisma.userContractor.update({
+        where: { id: user.contractorUsers[0].id },
+        data: { vendorId: dto.newVendorId }
+      });
+    } else {
+      await this.prisma.userContractor.create({
+        data: { userId, vendorId: dto.newVendorId }
+      });
+    }
+
+    return this.findOne(userId);
+  }
+
+  async getPendingTickets(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found`);
+    }
+
+    return this.prisma.ticket.findMany({
+      where: {
+        assignedFieldEngineerId: userId,
+        status: { in: ['ASSIGNED', 'SITE_VISIT_STARTED', 'UNDER_RECTIFICATION', 'WAITING'] }
+      },
+      include: {
+        contract: { select: { contractNumber: true, contractName: true } },
+        siteLocation: { select: { siteName: true } },
+        priority: true,
+        slaStatus: true
+      },
+      orderBy: { createdAt: 'desc' }
+    });
   }
 }
