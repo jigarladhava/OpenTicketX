@@ -59,9 +59,14 @@ class ApiClient {
   Map<String, dynamic> _handleResponse(http.Response response) {
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (body['success'] == true && body.containsKey('data')) {
+        return body['data'] as Map<String, dynamic>;
+      }
       return body;
     }
-    throw ApiException(response.statusCode, body['message'] ?? 'Request failed');
+    final rawMessage = body['message'] ?? 'Request failed';
+    final message = rawMessage is List ? rawMessage.join(', ') : rawMessage.toString();
+    throw ApiException(response.statusCode, message);
   }
 }
 

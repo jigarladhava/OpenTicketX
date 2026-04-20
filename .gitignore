@@ -50,6 +50,12 @@ mobile/android/.externalNativeBuild/
 mobile/android/.cxx/
 mobile/android/*.iml
 mobile/android/app/*.iml
+mobile/android/app/src/main/java/io/flutter/plugins/
+mobile/android/.idea/
+mobile/android/key.properties
+*.keystore
+*.jks
+mobile/android/.gradle-config/
 
 #
 web/.next/

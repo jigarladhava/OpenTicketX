@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../network/api_client.dart';
@@ -22,7 +24,7 @@ class AuthService extends ChangeNotifier {
     _refreshToken = prefs.getString('refreshToken');
     final userStr = prefs.getString('user');
     if (userStr != null) {
-      _user = Map<String, dynamic>.from(const JsonDecoder().convert(userStr));
+      _user = Map<String, dynamic>.from(jsonDecode(userStr));
     }
     _isAuthenticated = true;
     notifyListeners();
@@ -47,7 +49,7 @@ class AuthService extends ChangeNotifier {
     await prefs.setString('accessToken', accessToken);
     await prefs.setString('refreshToken', refreshToken);
     if (_user != null) {
-      await prefs.setString('user', const JsonEncoder().convert(_user));
+      await prefs.setString('user', jsonEncode(_user));
     }
 
     notifyListeners();
@@ -81,6 +83,6 @@ class AuthService extends ChangeNotifier {
   String? get userEmail => _user?['email'] as String?;
   List<String> get roles {
     final rolesList = _user?['roles'] as List<dynamic>?;
-    return rolesList?.map((r) => r['role'] as String).toList() ?? [];
+    return rolesList?.map((r) => r is String ? r : r['role'] as String).toList() ?? [];
   }
 }
