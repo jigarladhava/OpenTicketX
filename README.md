@@ -171,11 +171,28 @@ Notes:
 
 ## Default Credentials (Seed Data)
 
+### Organization Users
+
 | Role | Email | Password |
 |------|-------|----------|
 | Super Admin | `admin@ticketsystem.com` | `Admin@123` |
 | Manager | `manager@ticketsystem.com` | `Manager@123` |
 | Field Engineer | `engineer@ticketsystem.com` | `Engineer@123` |
+
+### Contractor Vendors & Employees
+
+| Vendor | Code | Role | Email | Password |
+|--------|------|------|-------|----------|
+| **ABC Technologies Pvt Ltd** | VND-001 | Manager | `manager@vendor1.com` | `Vendor1@123` |
+| | | Engineer | `engineer1@vendor1.com` | `Vendor1@123` |
+| | | Engineer | `engineer2@vendor1.com` | `Vendor1@123` |
+| **TechServe Solutions** | VND-002 | Manager | `manager@vendor2.com` | `Vendor2@123` |
+| | | Engineer | `engineer1@vendor2.com` | `Vendor2@123` |
+| | | Engineer | `engineer2@vendor2.com` | `Vendor2@123` |
+| **Industrial Services Co** | VND-003 | Manager | `manager@vendor3.com` | `Vendor3@123` |
+| | | Engineer | `engineer1@vendor3.com` | `Vendor3@123` |
+| **Maintenance Pros** | VND-004 | Manager | `manager@vendor4.com` | `Vendor4@123` |
+| | | Engineer | `engineer1@vendor4.com` | `Vendor4@123` |
 
 ## Useful Commands
 

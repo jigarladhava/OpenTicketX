@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Table, Input, Select, Button, Card, Typography, Modal, Form, Space, App, Tag } from 'antd';
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
-import { contractsApi, vendorsApi, tenderTypesApi } from '@/services/endpoints';
-import { Contract, Vendor, TenderType, PaginatedResponse } from '@/types';
+import { contractsApi, vendorsApi, tenderTypesApi, slaProfilesApi } from '@/services/endpoints';
+import { Contract, Vendor, TenderType, PaginatedResponse, SLAProfile } from '@/types';
 import { useNavigationStore } from '@/store/navigation';
 
 export default function ContractsPage() {
@@ -18,6 +18,7 @@ export default function ContractsPage() {
   const [editingContract, setEditingContract] = useState<Contract | null>(null);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [tenderTypes, setTenderTypes] = useState<TenderType[]>([]);
+  const [slaProfiles, setSlaProfiles] = useState<SLAProfile[]>([]);
   const [form] = Form.useForm();
   const finishNavigation = useNavigationStore((s) => s.finishNavigation);
 
@@ -32,12 +33,14 @@ export default function ContractsPage() {
 
   const fetchDropdowns = async () => {
     try {
-      const [vRes, tRes] = await Promise.all([
+      const [vRes, tRes, sRes] = await Promise.all([
         vendorsApi.list({ limit: 100 }),
         tenderTypesApi.list({ limit: 100 }),
+        slaProfilesApi.list({ limit: 100 }),
       ]);
       setVendors(vRes.data.data);
       setTenderTypes(tRes.data.data);
+      setSlaProfiles(sRes.data.data);
     } catch { messageApi.error('Failed to load dropdown data'); }
   };
 
@@ -85,6 +88,7 @@ export default function ContractsPage() {
       title: 'Value (₹)', dataIndex: 'contractValue', key: 'contractValue',
       render: (v: number) => v != null ? `₹${v.toLocaleString('en-IN')}` : '-',
     },
+    { title: 'SLA Profile', key: 'slaProfile', render: (_: any, r: Contract) => r.slaProfile?.profileName ?? '-' },
     {
       title: 'Actions', key: 'actions', render: (_: any, r: Contract) => (
         <Space>
@@ -134,6 +138,10 @@ export default function ContractsPage() {
           <Form.Item name="startDate" label="Start Date" rules={[{ required: true }]}><Input type="date" /></Form.Item>
           <Form.Item name="endDate" label="End Date" rules={[{ required: true }]}><Input type="date" /></Form.Item>
           <Form.Item name="contractValue" label="Contract Value (₹)" rules={[{ required: true }]}><Input type="number" min={0} /></Form.Item>
+          <Form.Item name="slaProfileId" label="SLA Profile">
+            <Select showSearch optionFilterProp="label" options={slaProfiles.map(s => ({ label: s.profileName, value: s.id }))} placeholder="Select SLA profile (optional)" allowClear />
+          </Form.Item>
+          <Form.Item name="maxPenaltyCapPercent" label="Max Penalty Cap (%)"><Input type="number" min={0} max={100} placeholder="e.g. 10" /></Form.Item>
           <Form.Item name="status" label="Status" rules={[{ required: true }]}>
             <Select options={[
               { label: 'DRAFT', value: 'DRAFT' },

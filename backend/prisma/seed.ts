@@ -90,8 +90,10 @@ async function main() {
     include: { schedules: true },
   });
 
-  const sampleVendor = await prisma.vendor.create({
-    data: {
+  const sampleVendor = await prisma.vendor.upsert({
+    where: { vendorCode: 'VND-001' },
+    update: {},
+    create: {
       vendorCode: 'VND-001',
       vendorName: 'ABC Technologies Pvt Ltd',
       vendorType: VendorType.CONTRACTOR,
@@ -105,8 +107,305 @@ async function main() {
     },
   });
 
-  const sampleTenderType = await prisma.tenderType.create({
-    data: {
+  const vendor2 = await prisma.vendor.upsert({
+    where: { vendorCode: 'VND-002' },
+    update: {},
+    create: {
+      vendorCode: 'VND-002',
+      vendorName: 'TechServe Solutions',
+      vendorType: VendorType.CONTRACTOR,
+      status: 'ACTIVE',
+      contactPerson: 'Ravi Sharma',
+      phone: '+91-9876543211',
+      email: 'ravi@techserve.in',
+      address: '456 Tech Park, Pune, Maharashtra',
+      panNumber: 'TECSV7894B',
+      gstNumber: '27TECSV7894B1Z3',
+    },
+  });
+
+  const vendor3 = await prisma.vendor.upsert({
+    where: { vendorCode: 'VND-003' },
+    update: {},
+    create: {
+      vendorCode: 'VND-003',
+      vendorName: 'Industrial Services Co',
+      vendorType: VendorType.CONTRACTOR,
+      status: 'ACTIVE',
+      contactPerson: 'Suresh Patel',
+      phone: '+91-9876543212',
+      email: 'suresh@indservices.com',
+      address: '789 Industrial Road, Ahmedabad, Gujarat',
+      panNumber: 'INDSV5678C',
+      gstNumber: '24INDSV5678C1Z9',
+    },
+  });
+
+  const vendor4 = await prisma.vendor.upsert({
+    where: { vendorCode: 'VND-004' },
+    update: {},
+    create: {
+      vendorCode: 'VND-004',
+      vendorName: 'Maintenance Pros',
+      vendorType: VendorType.CONTRACTOR,
+      status: 'ACTIVE',
+      contactPerson: 'Anita Desai',
+      phone: '+91-9876543213',
+      email: 'anita@maintenancepros.co.in',
+      address: '321 Service Center, Bangalore, Karnataka',
+      panNumber: 'MNPRV3456D',
+      gstNumber: '29MNPRV3456D1Z7',
+    },
+  });
+
+  // Vendor 1 employees
+  const vendor1Manager = await prisma.user.upsert({
+    where: { email: 'manager@vendor1.com' },
+    update: {},
+    create: {
+      email: 'manager@vendor1.com',
+      passwordHash: await bcrypt.hash('Vendor1@123', 12),
+      firstName: 'Vikram',
+      lastName: 'Singh',
+      phone: '+91-9876000001',
+      isActive: true,
+      userType: 'CONTRACTOR' as any,
+      roles: { create: [{ role: UserRoleType.MANAGER }] },
+    },
+  });
+
+  const existingVendor1Manager = await prisma.userContractor.findFirst({
+    where: { userId: vendor1Manager.id, vendorId: sampleVendor.id }
+  });
+  if (!existingVendor1Manager) {
+    await prisma.userContractor.create({
+      data: { userId: vendor1Manager.id, vendorId: sampleVendor.id, isManager: true },
+    });
+  }
+
+  const vendor1Engineer1 = await prisma.user.upsert({
+    where: { email: 'engineer1@vendor1.com' },
+    update: {},
+    create: {
+      email: 'engineer1@vendor1.com',
+      passwordHash: await bcrypt.hash('Vendor1@123', 12),
+      firstName: 'Arun',
+      lastName: 'Kumar',
+      phone: '+91-9876000011',
+      isActive: true,
+      userType: 'CONTRACTOR' as any,
+      roles: { create: [{ role: UserRoleType.FIELD_ENGINEER }] },
+    },
+  });
+
+  const existingVendor1Eng1 = await prisma.userContractor.findFirst({
+    where: { userId: vendor1Engineer1.id, vendorId: sampleVendor.id }
+  });
+  if (!existingVendor1Eng1) {
+    await prisma.userContractor.create({
+      data: { userId: vendor1Engineer1.id, vendorId: sampleVendor.id, isManager: false },
+    });
+  }
+
+  const vendor1Engineer2 = await prisma.user.upsert({
+    where: { email: 'engineer2@vendor1.com' },
+    update: {},
+    create: {
+      email: 'engineer2@vendor1.com',
+      passwordHash: await bcrypt.hash('Vendor1@123', 12),
+      firstName: 'Deepa',
+      lastName: 'Reddy',
+      phone: '+91-9876000012',
+      isActive: true,
+      userType: 'CONTRACTOR' as any,
+      roles: { create: [{ role: UserRoleType.FIELD_ENGINEER }] },
+    },
+  });
+
+  const existingVendor1Eng2 = await prisma.userContractor.findFirst({
+    where: { userId: vendor1Engineer2.id, vendorId: sampleVendor.id }
+  });
+  if (!existingVendor1Eng2) {
+    await prisma.userContractor.create({
+      data: { userId: vendor1Engineer2.id, vendorId: sampleVendor.id, isManager: false },
+    });
+  }
+
+  // Vendor 2 employees
+  const vendor2Manager = await prisma.user.upsert({
+    where: { email: 'manager@vendor2.com' },
+    update: {},
+    create: {
+      email: 'manager@vendor2.com',
+      passwordHash: await bcrypt.hash('Vendor2@123', 12),
+      firstName: 'Neha',
+      lastName: 'Gupta',
+      phone: '+91-9876000002',
+      isActive: true,
+      userType: 'CONTRACTOR' as any,
+      roles: { create: [{ role: UserRoleType.MANAGER }] },
+    },
+  });
+
+  const existingVendor2Mgr = await prisma.userContractor.findFirst({
+    where: { userId: vendor2Manager.id, vendorId: vendor2.id }
+  });
+  if (!existingVendor2Mgr) {
+    await prisma.userContractor.create({
+      data: { userId: vendor2Manager.id, vendorId: vendor2.id, isManager: true },
+    });
+  }
+
+  const vendor2Engineer1 = await prisma.user.upsert({
+    where: { email: 'engineer1@vendor2.com' },
+    update: {},
+    create: {
+      email: 'engineer1@vendor2.com',
+      passwordHash: await bcrypt.hash('Vendor2@123', 12),
+      firstName: 'Kiran',
+      lastName: 'Patel',
+      phone: '+91-9876000021',
+      isActive: true,
+      userType: 'CONTRACTOR' as any,
+      roles: { create: [{ role: UserRoleType.FIELD_ENGINEER }] },
+    },
+  });
+
+  const existingVendor2Eng1 = await prisma.userContractor.findFirst({
+    where: { userId: vendor2Engineer1.id, vendorId: vendor2.id }
+  });
+  if (!existingVendor2Eng1) {
+    await prisma.userContractor.create({
+      data: { userId: vendor2Engineer1.id, vendorId: vendor2.id, isManager: false },
+    });
+  }
+
+  const vendor2Engineer2 = await prisma.user.upsert({
+    where: { email: 'engineer2@vendor2.com' },
+    update: {},
+    create: {
+      email: 'engineer2@vendor2.com',
+      passwordHash: await bcrypt.hash('Vendor2@123', 12),
+      firstName: 'Pooja',
+      lastName: 'Sharma',
+      phone: '+91-9876000022',
+      isActive: true,
+      userType: 'CONTRACTOR' as any,
+      roles: { create: [{ role: UserRoleType.FIELD_ENGINEER }] },
+    },
+  });
+
+  const existingVendor2Eng2 = await prisma.userContractor.findFirst({
+    where: { userId: vendor2Engineer2.id, vendorId: vendor2.id }
+  });
+  if (!existingVendor2Eng2) {
+    await prisma.userContractor.create({
+      data: { userId: vendor2Engineer2.id, vendorId: vendor2.id, isManager: false },
+    });
+  }
+
+  // Vendor 3 employees
+  const vendor3Manager = await prisma.user.upsert({
+    where: { email: 'manager@vendor3.com' },
+    update: {},
+    create: {
+      email: 'manager@vendor3.com',
+      passwordHash: await bcrypt.hash('Vendor3@123', 12),
+      firstName: 'Mohan',
+      lastName: 'Shah',
+      phone: '+91-9876000003',
+      isActive: true,
+      userType: 'CONTRACTOR' as any,
+      roles: { create: [{ role: UserRoleType.MANAGER }] },
+    },
+  });
+
+  const existingVendor3Mgr = await prisma.userContractor.findFirst({
+    where: { userId: vendor3Manager.id, vendorId: vendor3.id }
+  });
+  if (!existingVendor3Mgr) {
+    await prisma.userContractor.create({
+      data: { userId: vendor3Manager.id, vendorId: vendor3.id, isManager: true },
+    });
+  }
+
+  const vendor3Engineer1 = await prisma.user.upsert({
+    where: { email: 'engineer1@vendor3.com' },
+    update: {},
+    create: {
+      email: 'engineer1@vendor3.com',
+      passwordHash: await bcrypt.hash('Vendor3@123', 12),
+      firstName: 'Rahul',
+      lastName: 'Mehta',
+      phone: '+91-9876000031',
+      isActive: true,
+      userType: 'CONTRACTOR' as any,
+      roles: { create: [{ role: UserRoleType.FIELD_ENGINEER }] },
+    },
+  });
+
+  const existingVendor3Eng1 = await prisma.userContractor.findFirst({
+    where: { userId: vendor3Engineer1.id, vendorId: vendor3.id }
+  });
+  if (!existingVendor3Eng1) {
+    await prisma.userContractor.create({
+      data: { userId: vendor3Engineer1.id, vendorId: vendor3.id, isManager: false },
+    });
+  }
+
+  // Vendor 4 employees
+  const vendor4Manager = await prisma.user.upsert({
+    where: { email: 'manager@vendor4.com' },
+    update: {},
+    create: {
+      email: 'manager@vendor4.com',
+      passwordHash: await bcrypt.hash('Vendor4@123', 12),
+      firstName: 'Sunita',
+      lastName: 'Rao',
+      phone: '+91-9876000004',
+      isActive: true,
+      userType: 'CONTRACTOR' as any,
+      roles: { create: [{ role: UserRoleType.MANAGER }] },
+    },
+  });
+
+  const existingVendor4Mgr = await prisma.userContractor.findFirst({
+    where: { userId: vendor4Manager.id, vendorId: vendor4.id }
+  });
+  if (!existingVendor4Mgr) {
+    await prisma.userContractor.create({
+      data: { userId: vendor4Manager.id, vendorId: vendor4.id, isManager: true },
+    });
+  }
+
+  const vendor4Engineer1 = await prisma.user.upsert({
+    where: { email: 'engineer1@vendor4.com' },
+    update: {},
+    create: {
+      email: 'engineer1@vendor4.com',
+      passwordHash: await bcrypt.hash('Vendor4@123', 12),
+      firstName: 'Vijay',
+      lastName: 'Nair',
+      phone: '+91-9876000041',
+      isActive: true,
+      userType: 'CONTRACTOR' as any,
+      roles: { create: [{ role: UserRoleType.FIELD_ENGINEER }] },
+    },
+  });
+
+  const existingVendor4Eng1 = await prisma.userContractor.findFirst({
+    where: { userId: vendor4Engineer1.id, vendorId: vendor4.id }
+  });
+  if (!existingVendor4Eng1) {
+    await prisma.userContractor.create({
+      data: { userId: vendor4Engineer1.id, vendorId: vendor4.id, isManager: false },
+    });
+  }
+
+  const sampleTenderType = await prisma.tenderType.upsert({
+    where: { tenderCode: 'TDR-001' },
+    update: {},
+    create: {
       tenderCode: 'TDR-001',
       tenderName: 'SCADA Maintenance Annual Contract',
       description: 'Annual maintenance contract for SCADA systems and instrumentation',
@@ -123,8 +422,10 @@ async function main() {
     },
   });
 
-  const sampleSite = await prisma.siteLocation.create({
-    data: {
+  const sampleSite = await prisma.siteLocation.upsert({
+    where: { siteCode: 'SITE-001' },
+    update: {},
+    create: {
       siteCode: 'SITE-001',
       siteName: 'Main Water Treatment Plant',
       address: 'Sector 12, Industrial Area',
@@ -139,8 +440,10 @@ async function main() {
     },
   });
 
-  const sampleInstrument = await prisma.instrument.create({
-    data: {
+  const sampleInstrument = await prisma.instrument.upsert({
+    where: { instrumentCode: 'INST-001' },
+    update: {},
+    create: {
       instrumentCode: 'INST-001',
       instrumentName: 'PLC Panel - Main Control',
       instrumentType: 'PLC',
@@ -155,8 +458,10 @@ async function main() {
     },
   });
 
-  const sampleContract = await prisma.contract.create({
-    data: {
+  const sampleContract = await prisma.contract.upsert({
+    where: { contractNumber: 'CNT-2024-001' },
+    update: {},
+    create: {
       contractNumber: 'CNT-2024-001',
       contractName: 'SCADA Annual Maintenance - ABC Technologies',
       vendorId: sampleVendor.id,
@@ -208,6 +513,22 @@ async function main() {
   console.log(`  Working Hours: ${defaultWorkingHours.profileName}`);
   console.log(`  Vendor: ${sampleVendor.vendorName}`);
   console.log(`  Contract: ${sampleContract.contractName}`);
+  console.log('');
+  console.log('=== CONTRACTOR VENDORS ===');
+  console.log(`  Vendor 1: ${sampleVendor.vendorName} (${sampleVendor.vendorCode})`);
+  console.log(`    Manager: manager@vendor1.com / Vendor1@123`);
+  console.log(`    Engineer 1: engineer1@vendor1.com / Vendor1@123`);
+  console.log(`    Engineer 2: engineer2@vendor1.com / Vendor1@123`);
+  console.log(`  Vendor 2: ${vendor2.vendorName} (${vendor2.vendorCode})`);
+  console.log(`    Manager: manager@vendor2.com / Vendor2@123`);
+  console.log(`    Engineer 1: engineer1@vendor2.com / Vendor2@123`);
+  console.log(`    Engineer 2: engineer2@vendor2.com / Vendor2@123`);
+  console.log(`  Vendor 3: ${vendor3.vendorName} (${vendor3.vendorCode})`);
+  console.log(`    Manager: manager@vendor3.com / Vendor3@123`);
+  console.log(`    Engineer 1: engineer1@vendor3.com / Vendor3@123`);
+  console.log(`  Vendor 4: ${vendor4.vendorName} (${vendor4.vendorCode})`);
+  console.log(`    Manager: manager@vendor4.com / Vendor4@123`);
+  console.log(`    Engineer 1: engineer1@vendor4.com / Vendor4@123`);
 }
 
 main()
