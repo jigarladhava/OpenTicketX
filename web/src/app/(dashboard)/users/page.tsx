@@ -75,8 +75,6 @@ export default function UsersPage() {
 
   const handleEdit = (user: User) => {
     const vendorId = user.contractorUsers?.length > 0 ? user.contractorUsers[0].vendorId : undefined;
-    
-    // Build form values explicitly
     const formValues = {
       email: user.email,
       firstName: user.firstName,
@@ -89,8 +87,11 @@ export default function UsersPage() {
     };
     
     setEditingUser(user);
-    form.setFieldsValue(formValues);
     setModalOpen(true);
+    // Use setTimeout to ensure form values are set after modal renders
+    setTimeout(() => {
+      form.setFieldsValue(formValues);
+    }, 100);
   };
 
   const handleSwitchContractor = async (user: User) => {
@@ -120,8 +121,14 @@ export default function UsersPage() {
 
   const getCurrentVendorName = (user: User) => {
     if (!user.contractorUsers?.length) return '-';
-    const vendor = vendors.find(v => v.id === user.contractorUsers?.[0]?.vendorId);
-    return vendor?.vendorName || '-';
+    const cu = user.contractorUsers[0];
+    if (cu.vendor?.vendorName) return cu.vendor.vendorName;
+    if (cu.vendorId) {
+      const localVendor = vendors.find(v => v.id === cu.vendorId);
+      if (localVendor) return localVendor.vendorName;
+      return `Vendor ID: ${cu.vendorId}`;
+    }
+    return '-';
   };
 
   const columns = [
@@ -259,7 +266,6 @@ export default function UsersPage() {
           <Form.Item 
             name="userType" 
             label="User Type" 
-            initialValue="ORGANIZATION"
             rules={[{ required: true }]}
           >
             <Select
@@ -273,28 +279,31 @@ export default function UsersPage() {
             {({ getFieldValue }) => (
               getFieldValue('userType') === 'CONTRACTOR' && (
                 <>
-                  <Form.Item 
-                    name="vendorId" 
-                    label="Contractor / Vendor"
-                    rules={!editingUser?.contractorUsers?.length ? [{ required: true, message: 'Contractor is required for contractor employees' }] : []}
-                  >
-                    <Select
-                      placeholder="Select contractor"
-                      disabled={!!editingUser?.contractorUsers?.length}
-                      showSearch
-                      filterOption={(input, option) =>
-                        (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
-                      }
-                      options={vendors.filter(v => v.vendorType === 'CONTRACTOR').map(v => ({
-                        value: v.id,
-                        label: v.vendorName,
-                      }))}
-                    />
-                  </Form.Item>
-                  {editingUser?.contractorUsers?.length > 0 && (
-                    <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
-                      To change contractor, use the "Switch" action in the Actions column.
-                    </Typography.Text>
+                  {editingUser?.contractorUsers?.length > 0 ? (
+                    <Form.Item label="Contractor / Vendor">
+                      <Input disabled value={editingUser.contractorUsers[0].vendor?.vendorName || editingUser.contractorUsers[0].vendorId || ''} />
+                      <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4 }}>
+                        To change contractor, use the "Switch" action in the Actions column.
+                      </Typography.Text>
+                    </Form.Item>
+                  ) : (
+                    <Form.Item 
+                      name="vendorId" 
+                      label="Contractor / Vendor"
+                      rules={[{ required: true, message: 'Contractor is required for contractor employees' }]}
+                    >
+                      <Select
+                        placeholder="Select contractor"
+                        showSearch
+                        filterOption={(input, option) =>
+                          (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                        }
+                        options={vendors.filter(v => v.vendorType === 'CONTRACTOR').map(v => ({
+                          value: v.id,
+                          label: v.vendorName,
+                        }))}
+                      />
+                    </Form.Item>
                   )}
                 </>
               )

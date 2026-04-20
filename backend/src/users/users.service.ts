@@ -273,11 +273,15 @@ export class UsersService {
         assignedFieldEngineerId: userId,
         status: { in: ['ASSIGNED', 'SITE_VISIT_STARTED', 'UNDER_RECTIFICATION', 'WAITING'] }
       },
-      include: {
+      select: {
+        id: true,
+        ticketNumber: true,
+        subject: true,
+        status: true,
+        priority: true,
+        slaStatus: true,
         contract: { select: { contractNumber: true, contractName: true } },
         siteLocation: { select: { siteName: true } },
-        priority: true,
-        slaStatus: true
       },
       orderBy: { createdAt: 'desc' }
     });
