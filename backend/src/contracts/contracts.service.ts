@@ -152,15 +152,24 @@ export class ContractsService {
       throw new NotFoundException(`Contract with ID ${contractId} not found`);
     }
 
+    console.log('addPenaltyRule service received dto:', JSON.stringify(dto));
+    console.log('dto.slabs type:', typeof dto.slabs, Array.isArray(dto.slabs));
+    if (dto.slabs) {
+      console.log('dto.slabs[0] type:', typeof dto.slabs[0], JSON.stringify(dto.slabs[0]));
+    }
+
     const { slabs, ...ruleData } = dto;
+
+    console.log('=== ADD PENALTY RULE DEBUG ===');
+    console.log('dto:', JSON.stringify(dto));
+    console.log('dto.slabs:', JSON.stringify(dto.slabs), 'type:', typeof dto.slabs);
+    console.log('dto.slabs[0]:', dto.slabs[0]);
+    console.log('...ruleData:', JSON.stringify(ruleData));
 
     return this.prisma.contractPenaltyRule.create({
       data: {
         contractId,
         ...ruleData,
-        slabs: slabs
-          ? { create: slabs }
-          : undefined,
       },
       include: { slabs: true },
     });

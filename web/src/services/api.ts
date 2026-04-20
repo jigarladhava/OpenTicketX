@@ -15,6 +15,9 @@ apiClient.interceptors.request.use(
         config.headers.Authorization = `Bearer ${token}`;
       }
     }
+    if (config.data && typeof config.data === 'object') {
+      console.log('[API REQUEST]', config.method?.toUpperCase(), config.url, JSON.stringify(config.data, null, 2));
+    }
     return config;
   },
   (error) => Promise.reject(error),
@@ -24,8 +27,10 @@ apiClient.interceptors.response.use(
   (response) => {
     // Unwrap the { success: true, data: ... } envelope from TransformInterceptor
     if (response.data && typeof response.data === 'object' && 'success' in response.data && 'data' in response.data) {
+      console.log('[API RESPONSE unwrap]', response.config.url, '->', JSON.stringify(response.data.data, (k, v) => k === 'slabs' ? v : undefined));
       response.data = response.data.data;
     }
+    console.log('[API RESPONSE]', response.config.url, JSON.stringify(response.data, (k, v) => k === 'slabs' ? v : undefined));
     return response;
   },
   async (error) => {

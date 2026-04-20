@@ -156,23 +156,46 @@ export class PenaltiesService {
           break;
 
         case PenaltyCategory.SLA_BREACH:
+        case PenaltyCategory.MTTR_DELAY:
+        case PenaltyCategory.REPAIR_TIME_DELAY:
+        case PenaltyCategory.REPLACEMENT_TIME_DELAY:
+        case PenaltyCategory.RESPONSE_TIME_DELAY:
           for (const timer of ticket.slaTimers) {
             if (timer.elapsedHours > timer.targetHours) {
               const breachHours = timer.elapsedHours - timer.targetHours;
-              let rate = Number(rule.rate);
-              const matchingSlab = rule.slabs.find(
-                (s) => breachHours >= s.fromHours && (s.toHours === null || breachHours < s.toHours),
-              );
-              if (matchingSlab) rate = Number(matchingSlab.rate);
-              const amount = rate * Math.ceil(breachHours);
-              penaltyItems.push({
-                penaltyCategory: rule.penaltyCategory,
-                description: `SLA breach on "${timer.slaDimension}": ${breachHours.toFixed(2)}h over target of ${timer.targetHours}h`,
-                calculationDetails: { dimension: timer.slaDimension, breachHours, targetHours: timer.targetHours, rate },
-                quantity: Math.ceil(breachHours),
-                rate,
-                amount,
-              });
+              const ruleMode = rule.calculationMode || 'HIGHEST';
+              
+              let penaltyAmount = 0;
+              const applicableSlabs: any[] = [];
+
+              for (const slab of rule.slabs) {
+                const slabFromHours = slab.unit === 'DAYS' ? slab.fromHours * 24 : slab.fromHours;
+                const slabToHours = slab.toHours === null ? null : (slab.unit === 'DAYS' ? slab.toHours * 24 : slab.toHours);
+
+                if (breachHours >= slabFromHours && (slabToHours === null || breachHours < slabToHours)) {
+                  if (ruleMode === 'CUMULATIVE') {
+                    applicableSlabs.push(slab);
+                  } else {
+                    penaltyAmount = Number(slab.rate);
+                    break;
+                  }
+                }
+              }
+
+              if (ruleMode === 'CUMULATIVE' && applicableSlabs.length > 0) {
+                penaltyAmount = applicableSlabs.reduce((sum, slab) => sum + Number(slab.rate), 0);
+              }
+
+              if (penaltyAmount > 0) {
+                penaltyItems.push({
+                  penaltyCategory: rule.penaltyCategory,
+                  description: `${rule.penaltyCategory} on "${timer.slaDimension}": ${breachHours.toFixed(2)}h over target of ${timer.targetHours}h (${ruleMode})`,
+                  calculationDetails: { dimension: timer.slaDimension, breachHours, targetHours: timer.targetHours, mode: ruleMode, slabsCount: applicableSlabs.length },
+                  quantity: 1,
+                  rate: penaltyAmount,
+                  amount: penaltyAmount,
+                });
+              }
             }
           }
           break;

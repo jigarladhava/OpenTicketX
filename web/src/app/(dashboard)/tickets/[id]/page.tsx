@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Card, Descriptions, Table, Tag, Button, Space, Modal, Input, Select, Typography, Timeline, Tabs, Spin, App, Row, Col, Progress, message } from 'antd';
 import { ArrowLeftOutlined, PauseCircleOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { useRouter, useParams } from 'next/navigation';
-import { ticketsApi, contractsApi, usersApi } from '@/services/endpoints';
+import { ticketsApi, contractsApi, usersApi, penaltiesApi } from '@/services/endpoints';
 import { Ticket, SlaTimer, User } from '@/types';
 import TicketStatusTag from '@/components/common/TicketStatusTag';
 import SlaStatusBadge from '@/components/common/SlaStatusBadge';
@@ -22,6 +22,8 @@ export default function TicketDetailPage() {
   const [selectedEngineerId, setSelectedEngineerId] = useState<string | null>(null);
   const [assigning, setAssigning] = useState(false);
   const [assignmentHistory, setAssignmentHistory] = useState<any[]>([]);
+
+  const [penaltyCalculation, setPenaltyCalculation] = useState<any | null>(null);
 
   useEffect(() => {
     if (id) {
@@ -128,6 +130,16 @@ export default function TicketDetailPage() {
     } catch { messageApi.error('Failed to resume SLA'); }
   };
 
+  const handleCalculatePenalty = async () => {
+    try {
+      const { data } = await penaltiesApi.calculate(id);
+      setPenaltyCalculation(data);
+      const { data: updatedTicket } = await ticketsApi.get(id);
+      setTicket(updatedTicket);
+      messageApi.success('Penalty calculated successfully');
+    } catch { messageApi.error('Failed to calculate penalty'); }
+  };
+
   if (loading) return <div style={{ textAlign: 'center', padding: 100 }}><Spin size="large" /></div>;
   if (!ticket) return <div>Ticket not found</div>;
 
@@ -175,6 +187,9 @@ export default function TicketDetailPage() {
           {ticket.status === 'UNDER_RECTIFICATION' && <Button type="primary" onClick={() => handleStatusTransition('RESOLVED')}>Resolve</Button>}
           {ticket.status === 'RESOLVED' && <Button type="primary" onClick={() => handleStatusTransition('VERIFIED')}>Verify</Button>}
           {ticket.status === 'VERIFIED' && <Button type="primary" onClick={() => handleStatusTransition('CLOSED')}>Close</Button>}
+          {ticket.status === 'RESOLVED' && ticket.ticketPenalties?.length === 0 && (
+            <Button onClick={handleCalculatePenalty}>Calculate Penalty</Button>
+          )}
         </Space>
       </div>
 
@@ -258,9 +273,9 @@ export default function TicketDetailPage() {
           {
             key: 'penalties',
             label: 'Penalties',
-            children: ticket.ticketPenalties?.length ? (
+            children: (ticket.ticketPenalties?.length || penaltyCalculation) ? (
               <Table
-                dataSource={ticket.ticketPenalties.flatMap((tp: any) => tp.penaltyCalculation?.items ?? [])}
+                dataSource={penaltyCalculation?.items ?? ticket.ticketPenalties?.flatMap((tp: any) => tp.penaltyCalculation?.items ?? [])}
                 columns={penaltyColumns}
                 rowKey="id"
                 pagination={false}

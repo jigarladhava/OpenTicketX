@@ -13,8 +13,8 @@ export class PenaltySlabDto {
   rate: number;
 
   @IsOptional()
-  @IsBoolean()
-  isPerDayRate?: boolean;
+  @IsString()
+  unit?: string;
 }
 
 export class CreatePenaltyRuleDto {
@@ -47,6 +47,10 @@ export class CreatePenaltyRuleDto {
   @IsOptional()
   @IsBoolean()
   countAllHoursAfterBreach?: boolean;
+
+  @IsOptional()
+  @IsString()
+  calculationMode?: string;
 
   @IsOptional()
   @IsString()
