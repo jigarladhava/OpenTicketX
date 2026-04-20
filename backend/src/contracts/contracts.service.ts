@@ -166,6 +166,44 @@ export class ContractsService {
     });
   }
 
+  async updatePenaltyRule(contractId: string, ruleId: string, dto: any) {
+    const rule = await this.prisma.contractPenaltyRule.findUnique({ where: { id: ruleId } });
+    if (!rule) {
+      throw new NotFoundException(`Penalty rule with ID ${ruleId} not found`);
+    }
+    if (rule.contractId !== contractId) {
+      throw new NotFoundException(`Penalty rule does not belong to contract`);
+    }
+
+    const { slabs, ...ruleData } = dto;
+
+    if (slabs) {
+      await this.prisma.penaltySlab.deleteMany({ where: { penaltyRuleId: ruleId } });
+    }
+
+    return this.prisma.contractPenaltyRule.update({
+      where: { id: ruleId },
+      data: {
+        ...ruleData,
+        slabs: slabs ? { create: slabs } : undefined,
+      },
+      include: { slabs: true },
+    });
+  }
+
+  async deletePenaltyRule(contractId: string, ruleId: string) {
+    const rule = await this.prisma.contractPenaltyRule.findUnique({ where: { id: ruleId } });
+    if (!rule) {
+      throw new NotFoundException(`Penalty rule with ID ${ruleId} not found`);
+    }
+    if (rule.contractId !== contractId) {
+      throw new NotFoundException(`Penalty rule does not belong to contract`);
+    }
+
+    await this.prisma.contractPenaltyRule.delete({ where: { id: ruleId } });
+    return { message: 'Penalty rule deleted' };
+  }
+
   async getPenalties(id: string) {
     const contract = await this.prisma.contract.findUnique({ where: { id } });
     if (!contract) {

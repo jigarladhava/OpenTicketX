@@ -11,21 +11,38 @@ export class PenaltySlabDto {
 
   @IsNumber()
   rate: number;
+
+  @IsOptional()
+  @IsBoolean()
+  isPerDayRate?: boolean;
 }
 
 export class CreatePenaltyRuleDto {
   @IsEnum(PenaltyCategory)
   penaltyCategory: PenaltyCategory;
 
+  @IsOptional()
+  @IsString()
+  customLabel?: string;
+
   @IsEnum(PenaltyCalculationType)
   calculationType: PenaltyCalculationType;
 
+  @IsOptional()
   @IsNumber()
-  rate: number;
+  rate?: number;
 
   @IsOptional()
   @IsNumber()
   gracePeriodHours?: number;
+
+  @IsOptional()
+  @IsNumber()
+  targetHours?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  workingHoursOnly?: boolean;
 
   @IsOptional()
   @IsString()

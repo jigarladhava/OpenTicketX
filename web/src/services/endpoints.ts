@@ -49,6 +49,10 @@ export const contractsApi = {
   update: (id: string, data: any) => apiClient.put<Contract>(`/contracts/${id}`, data),
   updateStatus: (id: string, status: string) => apiClient.patch(`/contracts/${id}/status`, { status }),
   addPenaltyRule: (id: string, data: any) => apiClient.post(`/contracts/${id}/penalty-rules`, data),
+  updatePenaltyRule: (contractId: string, ruleId: string, data: any) => 
+    apiClient.put(`/contracts/${contractId}/penalty-rules/${ruleId}`, data),
+  deletePenaltyRule: (contractId: string, ruleId: string) => 
+    apiClient.delete(`/contracts/${contractId}/penalty-rules/${ruleId}`),
   getPenalties: (id: string) => apiClient.get(`/contracts/${id}/penalties`),
 };
 

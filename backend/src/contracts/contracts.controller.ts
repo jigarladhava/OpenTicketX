@@ -58,6 +58,20 @@ export class ContractsController {
     return this.contractsService.addPenaltyRule(id, dto);
   }
 
+  @Put(':id/penalty-rules/:ruleId')
+  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN)
+  @ApiOperation({ summary: 'Update penalty rule' })
+  updatePenaltyRule(@Param('id') id: string, @Param('ruleId') ruleId: string, @Body() dto: CreatePenaltyRuleDto) {
+    return this.contractsService.updatePenaltyRule(id, ruleId, dto);
+  }
+
+  @Delete(':id/penalty-rules/:ruleId')
+  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN)
+  @ApiOperation({ summary: 'Delete penalty rule' })
+  deletePenaltyRule(@Param('id') id: string, @Param('ruleId') ruleId: string) {
+    return this.contractsService.deletePenaltyRule(id, ruleId);
+  }
+
   @Get(':id/penalties')
   @ApiOperation({ summary: 'Get penalties for a contract' })
   getPenalties(@Param('id') id: string) {

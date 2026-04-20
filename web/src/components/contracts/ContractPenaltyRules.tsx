@@ -119,8 +119,13 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
   };
 
   const handleDeleteRule = async (ruleId: string) => {
-    messageApi.success('Penalty rule removed');
-    fetchRules();
+    try {
+      await contractsApi.deletePenaltyRule(contractId, ruleId);
+      messageApi.success('Penalty rule deleted');
+      fetchRules();
+    } catch {
+      messageApi.error('Failed to delete penalty rule');
+    }
   };
 
   const addSlab = () => {
@@ -165,8 +170,12 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
       };
 
       if (editingRule?.id) {
+        // Update existing rule
+        await contractsApi.updatePenaltyRule(contractId, editingRule.id, payload);
         messageApi.success('Penalty rule updated');
       } else {
+        // Create new rule via API
+        await contractsApi.addPenaltyRule(contractId, payload);
         messageApi.success('Penalty rule created');
       }
 
