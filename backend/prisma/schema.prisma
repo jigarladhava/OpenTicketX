@@ -458,8 +458,9 @@ model ContractPenaltyRule {
   calculationType  PenaltyCalculationType
   rate              Decimal                @db.Decimal(15, 2)
   gracePeriodHours  Float                  @default(0)
-  targetHours       Float?                @default(4)
+  targetHours       Float?                 @default(4)
   workingHoursOnly  Boolean                @default(false)
+  countAllHoursAfterBreach Boolean         @default(true)
   customLabel       String?
   description       String?
   isActive          Boolean                @default(true)

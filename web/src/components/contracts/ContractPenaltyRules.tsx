@@ -42,6 +42,7 @@ interface PenaltyRule {
   targetHours?: number;
   gracePeriodHours: number;
   workingHoursOnly: boolean;
+  countAllHoursAfterBreach: boolean;
   rate: number;
   description: string;
   slabs: PenaltySlabUI[];
@@ -81,6 +82,8 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
   const handleAddRule = () => {
     setEditingRule(null);
     setAdvancedMode(false);
+    // Default MTTR pattern based on your SLA document:
+    // "Up to 8 Hours = Minimum ₹2,000" (meaning 4-8h after breach = ₹2000)
     setSlabs([
       { fromHours: 4, toHours: 8, rate: 2000, isPerDayRate: false },
       { fromHours: 8, toHours: 16, rate: 5000, isPerDayRate: false },
@@ -91,7 +94,7 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
     form.setFieldsValue({
       penaltyCategory: 'MTTR_DELAY',
       calculationType: 'SLAB_BASED',
-      gracePeriodHours: 4,
+      gracePeriodHours: 0,
       targetHours: 4,
       workingHoursOnly: true,
     });
@@ -111,7 +114,8 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
       calculationType: rule.calculationType,
       targetHours: rule.targetHours,
       gracePeriodHours: rule.gracePeriodHours,
-      workingHoursOnly: rule.workingHoursOnly,
+      workingHoursOnly: rule.workingHoursOnly ?? false,
+      countAllHoursAfterBreach: rule.countAllHoursAfterBreach ?? true,
       rate: rule.rate,
       description: rule.description,
     });
@@ -159,6 +163,7 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
         targetHours: values.targetHours || 0,
         gracePeriodHours: values.gracePeriodHours || 0,
         workingHoursOnly: values.workingHoursOnly || false,
+        countAllHoursAfterBreach: values.countAllHoursAfterBreach ?? true,
         rate: values.rate || 0,
         description: values.description || '',
         slabs: slabs.map(s => ({
@@ -333,7 +338,11 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
           </Space>
 
           <Form.Item name="workingHoursOnly" valuePropName="checked" initialValue={true}>
-            <Checkbox>Calculate based on working hours only (exclude weekends & holidays)</Checkbox>
+            <Checkbox>Count only working hours up to Target Hours (exclude weekends & holidays)</Checkbox>
+          </Form.Item>
+
+          <Form.Item name="countAllHoursAfterBreach" valuePropName="checked" initialValue={true}>
+            <Checkbox>After Target Hours exceeded, count ALL hours (not just working hours) - since contractor has already delayed</Checkbox>
           </Form.Item>
 
           <Form.Item name="description" label="Description / Clause Reference">
@@ -416,20 +425,20 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
               label: <span><FileTextOutlined /> Common SLA Patterns from Your Documents</span>,
               children: (
                 <div style={{ fontSize: 12 }}>
-                  <p><strong>Pattern 1: MTTR - 4 Hour Response (Your examples)</strong></p>
+                  <p><strong>Pattern 1: MTTR - 4 Hour Response (Your SLA document)</strong></p>
                   <ul style={{ marginBottom: 8 }}>
-                    <li>Target Hours: <strong>4</strong> (respond within 4 hours)</li>
-                    <li>Grace Period: <strong>4</strong> (no penalty for first 4 hours)</li>
-                    <li>Working Hours: <strong>Yes</strong> (only working hours count)</li>
+                    <li>Target Hours: <strong>4</strong> (respond within 4 working hours - SLA requirement)</li>
+                    <li>Count Working Hours Only: <strong>Yes</strong> (till SLA is met)</li>
+                    <li>After breach, count ALL hours: <strong>Yes</strong> (since contractor already delayed)</li>
                     <li>Slabs: 4-8h=₹2000, 8-16h=₹5000, 16-24h=₹10000, 24+ = ₹2000/day</li>
                   </ul>
                   
                   <p><strong>Pattern 2: Repair Time - 24 Hour Resolution</strong></p>
                   <ul style={{ marginBottom: 8 }}>
-                    <li>Target Hours: <strong>24</strong> (resolve within 24 hours)</li>
-                    <li>Grace Period: <strong>0</strong> (penalty starts immediately after target)</li>
-                    <li>Working Hours: <strong>Yes</strong></li>
-                    <li>Slabs: 0-24h=Fixed ₹5000, 24+ = ₹1000/day</li>
+                    <li>Target Hours: <strong>24</strong> (resolve within 24 working hours)</li>
+                    <li>Count Working Hours Only: <strong>Yes</strong></li>
+                    <li>After breach, count ALL hours: <strong>Yes</strong></li>
+                    <li>Slabs: 24-48h=₹5000, 48-72h=₹10000, 72h+ = ₹2000/day</li>
                   </ul>
                   
                   <p><strong>Pattern 3: Uptime Based (% of Yearly Contract Value)</strong></p>

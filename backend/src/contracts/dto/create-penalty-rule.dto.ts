@@ -45,6 +45,10 @@ export class CreatePenaltyRuleDto {
   workingHoursOnly?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  countAllHoursAfterBreach?: boolean;
+
+  @IsOptional()
   @IsString()
   description?: string;
 
