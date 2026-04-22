@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Select, Space, Typography, Popconfirm, message, App, Checkbox, Alert, Divider } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, Space, Typography, Popconfirm, App, Checkbox, Alert, Divider } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, InfoCircleOutlined, ArrowUpOutlined, ArrowDownOutlined } from '@ant-design/icons';
 import { contractsApi } from '@/services/endpoints';
 
@@ -26,12 +26,14 @@ const calculationTypes = [
   { label: 'Per Day Per Item', value: 'PER_DAY_PER_ITEM' },
 ];
 
+type SlabUnit = 'HOURS' | 'DAYS' | 'FIXED_HOURS' | 'FIXED_DAYS';
+
 interface PenaltySlabUI {
   id?: string;
   fromHours: number;
   toHours: number | null;
   rate: number;
-  unit: 'HOURS' | 'DAYS' | 'FIXED_HOURS' | 'FIXED_DAYS';
+  unit: SlabUnit;
 }
 
 interface PenaltyRule {
@@ -88,7 +90,6 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
     const s2: PenaltySlabUI = { fromHours: 8, toHours: 16, rate: 5000, unit: 'HOURS' };
     const s3: PenaltySlabUI = { fromHours: 16, toHours: 24, rate: 10000, unit: 'HOURS' };
     const defaultSlabs: PenaltySlabUI[] = [s1, s2, s3];
-    console.log('handleAddRule - setting slabs:', JSON.stringify(defaultSlabs));
     setSlabs(defaultSlabs);
     form.resetFields();
     form.setFieldsValue({
@@ -109,11 +110,17 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
     
     const mappedSlabs: PenaltySlabUI[] = (rule.slabs?.length ? rule.slabs : []).map((s: any) => {
       if (!s || typeof s !== 'object') return null;
+      const unitMap: Record<string, SlabUnit> = {
+        'DAYS': 'DAYS',
+        'FIXED_HOURS': 'FIXED_HOURS',
+        'FIXED_DAYS': 'FIXED_DAYS',
+        'HOURS': 'HOURS'
+      };
       return {
         fromHours: typeof s.fromHours === 'number' ? Number(s.fromHours) : 0,
         toHours: typeof s.toHours === 'number' ? Number(s.toHours) : null,
         rate: typeof s.rate === 'number' ? Number(s.rate) : 0,
-        unit: (s.unit === 'DAYS' ? 'DAYS' : s.unit === 'FIXED_HOURS' ? 'FIXED_HOURS' : s.unit === 'FIXED_DAYS' ? 'FIXED_DAYS' : 'HOURS') as 'HOURS' | 'DAYS' | 'FIXED_HOURS' | 'FIXED_DAYS',
+        unit: unitMap[s.unit] || 'HOURS',
       };
     }).filter((x): x is PenaltySlabUI => x !== null);
     
@@ -148,7 +155,6 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
     const lastSlab = slabs[slabs.length - 1];
     const newFromHours = lastSlab?.toHours || 0;
     const newSlab: PenaltySlabUI = { fromHours: newFromHours, toHours: newFromHours + 8, rate: 2000, unit: 'HOURS' };
-    console.log('Adding slab:', JSON.stringify(newSlab), 'current slabs:', JSON.stringify(slabs));
     setSlabs([...slabs, newSlab]);
   };
 
@@ -188,10 +194,6 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
     try {
       const penaltyCategory = values.penaltyCategory === 'CUSTOM' && values.customLabel ? 'CUSTOM' : values.penaltyCategory;
       
-      console.log('BEFORE filter - slabs:', JSON.stringify(slabs));
-      console.log('Type of slabs:', typeof slabs, Array.isArray(slabs));
-      console.log('slabs.map exists:', typeof slabs.map);
-      
       if (!slabs || slabs.length === 0) {
         messageApi.error('Please add at least one penalty slab');
         return;
@@ -204,26 +206,10 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
         s.fromHours >= 0
       );
       
-      console.log('AFTER filter - validSlabs:', JSON.stringify(validSlabs));
-      console.log('validSlabs.length:', validSlabs.length);
-      
       if (validSlabs.length === 0) {
         messageApi.error('At least one valid penalty slab is required with non-negative fromHours');
         return;
       }
-
-      const mappedSlabs = validSlabs.map(s => {
-        console.log('Mapping slab:', JSON.stringify(s));
-        let unitVal = s.unit === 'DAYS' ? 'DAYS' : s.unit === 'FIXED_HOURS' ? 'FIXED_HOURS' : s.unit === 'FIXED_DAYS' ? 'FIXED_DAYS' : 'HOURS';
-        return {
-          fromHours: Number(s.fromHours) || 0,
-          toHours: s.toHours != null ? (Number(s.toHours) || null) : null,
-          rate: Number(s.rate) || 0,
-          unit: unitVal,
-        };
-      });
-      
-      console.log('MAPPED slabs:', JSON.stringify(mappedSlabs));
 
       const payload = {
         penaltyCategory,
@@ -236,18 +222,18 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
         calculationMode: values.calculationMode || 'HIGHEST',
         rate: Number(values.rate) || 0,
         description: values.description || '',
-        slabs: mappedSlabs,
+        slabs: validSlabs.map(s => ({
+          fromHours: Number(s.fromHours) || 0,
+          toHours: s.toHours != null ? (Number(s.toHours) || null) : null,
+          rate: Number(s.rate) || 0,
+          unit: s.unit,
+        })),
       };
-      
-      console.log('PAYLOAD:', JSON.stringify(payload, null, 2));
-      console.log('API call:', editingRule?.id ? 'update' : 'create');
 
       if (editingRule?.id) {
-        console.log('Calling updatePenaltyRule with:', JSON.stringify(payload, null, 2));
         await contractsApi.updatePenaltyRule(contractId, editingRule.id, payload);
         messageApi.success('Penalty rule updated');
       } else {
-        console.log('Calling addPenaltyRule with:', JSON.stringify(payload, null, 2));
         await contractsApi.addPenaltyRule(contractId, payload);
         messageApi.success('Penalty rule created');
       }
@@ -311,8 +297,6 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
     const targetHrs = form.getFieldValue('targetHours') || 4;
     const graceHrs = form.getFieldValue('gracePeriodHours') || 0;
     
-    console.log('renderSlabPreview - slabs:', JSON.stringify(slabs));
-    
     return (
       <div style={{ background: '#f5f5f5', padding: 12, borderRadius: 4, marginBottom: 16 }}>
         <Typography.Text strong>Rule Preview:</Typography.Text>
@@ -333,7 +317,6 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
                       {s.toHours != null ? ` - ${s.toHours}${(s.unit === 'DAYS' || s.unit === 'FIXED_DAYS') ? 'd' : 'h'}` : ` - ∞`}
                     </td>
                     <td>
-                      ₹{s.rate.toLocaleString()}
                       {s.unit === 'DAYS' ? '/day' : s.unit === 'FIXED_HOURS' ? ' (fixed/hr)' : s.unit === 'FIXED_DAYS' ? ' (fixed/day)' : '/hr'}
                     </td>
                     <td>
@@ -352,6 +335,19 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
         </div>
       </div>
     );
+  };
+
+  const getUnitLabel = (unit: SlabUnit): string => {
+    switch (unit) {
+      case 'DAYS': return 'Per Day';
+      case 'FIXED_HOURS': return 'Fixed/Hr';
+      case 'FIXED_DAYS': return 'Fixed/Day';
+      default: return '';
+    }
+  };
+
+  const getTimeSuffix = (unit: SlabUnit): string => {
+    return (unit === 'DAYS' || unit === 'FIXED_DAYS') ? 'd' : 'h';
   };
 
   return (
@@ -448,10 +444,13 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
             <Table
               size="small"
               pagination={false}
-              dataSource={slabs.map((slab, i) => {
-                console.log(`Table row ${i}:`, typeof slab, JSON.stringify(slab));
-                return { fromHours: slab.fromHours, toHours: slab.toHours, rate: slab.rate, unit: slab.unit, key: i };
-              })}
+              dataSource={slabs.map((slab, i) => ({
+                fromHours: slab.fromHours,
+                toHours: slab.toHours,
+                rate: slab.rate,
+                unit: slab.unit,
+                key: i
+              }))}
               columns={[
                 {
                   title: 'From',
@@ -467,7 +466,7 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
                   width: 150,
                   render: (v: number | null, record: any, idx: number) => {
                     const unit = slabs[idx]?.unit || 'HOURS';
-                    const unitLabel = unit === 'DAYS' ? 'Per Day' : unit === 'FIXED_HOURS' ? 'Fixed/Hr' : unit === 'FIXED_DAYS' ? 'Fixed/Day' : '';
+                    const unitLabel = getUnitLabel(unit);
                     if (v === null) {
                       return (
                         <Space size={4}>
@@ -535,7 +534,15 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
 
           <Button type="dashed" onClick={addSlab} style={{ width: '100%', marginTop: 8 }}>+ Add Slab</Button>
 
-<Divider />
+          <Divider />
+
+          <Form.Item style={{ marginBottom: 0 }}>
+            <Space>
+              <Button type="primary" htmlType="submit">{editingRule ? 'Update Rule' : 'Create Rule'}</Button>
+              <Button onClick={() => setModalOpen(false)}>Cancel</Button>
+            </Space>
+          </Form.Item>
+        </Form>
       </Modal>
     </div>
   );
