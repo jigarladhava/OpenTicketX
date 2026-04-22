@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Select, Space, Typography, Popconfirm, message, App, Checkbox, Alert, Divider, Collapse } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined, InfoCircleOutlined, FileTextOutlined, ArrowUpOutlined, ArrowDownOutlined } from '@ant-design/icons';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, Space, Typography, Popconfirm, message, App, Checkbox, Alert, Divider } from 'antd';
+import { PlusOutlined, EditOutlined, DeleteOutlined, InfoCircleOutlined, ArrowUpOutlined, ArrowDownOutlined } from '@ant-design/icons';
 import { contractsApi } from '@/services/endpoints';
 
 const penaltyCategoryLabels: Record<string, string> = {
@@ -535,49 +535,7 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
 
           <Button type="dashed" onClick={addSlab} style={{ width: '100%', marginTop: 8 }}>+ Add Slab</Button>
 
-          <Divider />
-
-          <Form.Item style={{ marginBottom: 0 }}>
-            <Space>
-              <Button type="primary" htmlType="submit">{editingRule ? 'Update Rule' : 'Create Rule'}</Button>
-              <Button onClick={() => setModalOpen(false)}>Cancel</Button>
-            </Space>
-          </Form.Item>
-
-          <Collapse 
-            style={{ marginTop: 16 }} 
-            items={[{
-              key: 'examples',
-              label: <span><FileTextOutlined /> Common SLA Patterns from Your Documents</span>,
-              children: (
-                <div style={{ fontSize: 12 }}>
-                  <p><strong>Pattern 1: MTTR - 4 Hour Response (Your SLA document)</strong></p>
-                  <ul style={{ marginBottom: 8 }}>
-                    <li>Target Hours: <strong>4</strong> (respond within 4 working hours - SLA requirement)</li>
-                    <li>Count Working Hours Only: <strong>Yes</strong> (till SLA is met)</li>
-                    <li>After breach, count ALL hours: <strong>Yes</strong></li>
-                    <li>Calculation Mode: <strong>HIGHEST</strong> (single slab) or <strong>CUMULATIVE</strong> (add up all)</li>
-                    <li>Slabs: 4-8h=₹2000, 8-16h=₹5000, 16-24h=₹10000, 1d+ = ₹3000/day</li>
-                  </ul>
-
-                  <p><strong>Pattern 2: Cumulative Penalty (Add up all slabs)</strong></p>
-                  <ul style={{ marginBottom: 8 }}>
-                    <li>Example: Breach is 2 days</li>
-                    <li>If 1-2 days=₹3000, 2-3 days=₹2000, 3d+=₹1000/day</li>
-                    <li><strong>CUMULATIVE mode:</strong> ₹3000+₹2000+₹1000 = ₹6000 total</li>
-                  </ul>
-                  
-                  <p><strong>Pattern 3: Uptime Based (% of Yearly Contract Value)</strong></p>
-                  <ul style={{ marginBottom: 0 }}>
-                    <li>Category: <strong>UPTIME_BELOW_98</strong></li>
-                    <li>Calculation: <strong>Percentage</strong></li>
-                    <li>Slabs: 95-98%=2.5%, 90-95%=4%, 85-90%=6%, 80-85%=8%, &lt;80%=10%</li>
-                  </ul>
-                </div>
-              ),
-            }]}
-          />
-        </Form>
+<Divider />
       </Modal>
     </div>
   );
