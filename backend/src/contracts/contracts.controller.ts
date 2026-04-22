@@ -54,7 +54,7 @@ export class ContractsController {
   @Post(':id/penalty-rules')
   @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN)
   @ApiOperation({ summary: 'Add penalty rule to contract' })
-  addPenaltyRule(@Param('id') id: string, @Body() dto: CreatePenaltyRuleDto) {
+  addPenaltyRule(@Param('id') id: string, @Body() dto: any) {
     console.log('addPenaltyRule DTO:', JSON.stringify(dto));
     console.log('dto.slabs:', JSON.stringify(dto.slabs));
     return this.contractsService.addPenaltyRule(id, dto);

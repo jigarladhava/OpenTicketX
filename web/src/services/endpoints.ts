@@ -54,6 +54,17 @@ export const contractsApi = {
   deletePenaltyRule: (contractId: string, ruleId: string) => 
     apiClient.delete(`/contracts/${contractId}/penalty-rules/${ruleId}`),
   getPenalties: (id: string) => apiClient.get(`/contracts/${id}/penalties`),
+  getStages: (id: string) => apiClient.get(`/contracts/${id}/stages`),
+  createStage: (contractId: string, data: any) => apiClient.post(`/contracts/${contractId}/stages`, data),
+  updateStage: (contractId: string, stageId: string, data: any) => apiClient.put(`/contracts/${contractId}/stages/${stageId}`, data),
+  deleteStage: (contractId: string, stageId: string) => apiClient.delete(`/contracts/${contractId}/stages/${stageId}`),
+  getTransitions: (id: string) => apiClient.get(`/contracts/${id}/stages/transitions`),
+  createTransition: (contractId: string, data: any) => apiClient.post(`/contracts/${contractId}/stages/transitions`, data),
+  deleteTransition: (contractId: string, transitionId: string) => apiClient.delete(`/contracts/${contractId}/stages/transitions/${transitionId}`),
+  getAvailableTransitions: (ticketId: string) => apiClient.get(`/contracts/stages/tickets/${ticketId}/available`),
+  startTicketStage: (ticketId: string, data: { transitionKey: string; stageKey: string; inputValue?: string }) => 
+    apiClient.post(`/contracts/stages/tickets/${ticketId}/start`, data),
+  getTicketStages: (ticketId: string) => apiClient.get(`/contracts/stages/tickets/${ticketId}/stages`),
 };
 
 export const ticketsApi = {

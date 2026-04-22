@@ -418,6 +418,8 @@ model Contract {
   sites               ContractSite[]
   instruments         ContractInstrument[]
   penaltyRules        ContractPenaltyRule[]
+  stageDefinitions    StageDefinition[]
+  stageTransitions    StageTransition[]
   tickets             Ticket[]
   penaltyCalculations PenaltyCalculation[]
   contractUsers       ContractUser[]
@@ -484,6 +486,66 @@ model PenaltySlab {
   @@index([penaltyRuleId])
 }
 
+model StageDefinition {
+  id                String       @id @default(uuid())
+  contractId        String
+  stageName         String
+  stageKey          String       @unique
+  description       String?
+  targetHours       Float
+  calculationType   String       @default("WORKING_HOURS")
+  sortOrder         Int          @default(0)
+  isActive          Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  contract          Contract     @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  transitionsFrom   StageTransition[] @relation("FromStage")
+  transitionsTo     StageTransition[] @relation("ToStage")
+  ticketStages      TicketStage[]
+
+  @@index([contractId])
+  @@index([stageKey])
+}
+
+model StageTransition {
+  id                String       @id @default(uuid())
+  contractId        String
+  fromStageId       String
+  toStageId         String
+  transitionLabel   String
+  transitionKey     String       @unique
+  requiresInput     Boolean      @default(false)
+  inputLabel        String?
+  isActive          Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+
+  contract          Contract     @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  fromStage         StageDefinition @relation("FromStage", fields: [fromStageId], references: [id])
+  toStage           StageDefinition @relation("ToStage", fields: [toStageId], references: [id])
+
+  @@unique([contractId, transitionKey])
+  @@index([contractId])
+}
+
+model TicketStage {
+  id              String         @id @default(uuid())
+  ticketId        String
+  stageId         String
+  stageKey        String
+  startedAt       DateTime       @default(now())
+  completedAt     DateTime?
+  targetHours     Float
+  elapsedHours    Float?
+  status          String         @default("ACTIVE")
+
+  ticket          Ticket         @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  stage           StageDefinition @relation(fields: [stageId], references: [id])
+
+  @@index([ticketId])
+  @@index([stageId])
+}
+
 model Ticket {
   id                      String       @id @default(uuid())
   ticketNumber            String       @unique
@@ -523,7 +585,8 @@ model Ticket {
   penaltyCalculations   PenaltyCalculation[]
   slaEventLogs          SLAEventLog[]
   proofEvidences        ProofEvidence[]
-  assignmentHistory      TicketAssignmentHistory[]
+  assignmentHistory     TicketAssignmentHistory[]
+  ticketStages          TicketStage[]
 
   @@index([contractId, status])
   @@index([assignedFieldEngineerId, status])

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Input, InputNumber, Select, Space, Typography, Popconfirm, message, App, Checkbox, Alert, Divider, Collapse } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined, InfoCircleOutlined, FileTextOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, InfoCircleOutlined, FileTextOutlined, ArrowUpOutlined, ArrowDownOutlined } from '@ant-design/icons';
 import { contractsApi } from '@/services/endpoints';
 
 const penaltyCategoryLabels: Record<string, string> = {
@@ -31,7 +31,7 @@ interface PenaltySlabUI {
   fromHours: number;
   toHours: number | null;
   rate: number;
-  unit: 'HOURS' | 'DAYS';
+  unit: 'HOURS' | 'DAYS' | 'FIXED_HOURS' | 'FIXED_DAYS';
 }
 
 interface PenaltyRule {
@@ -84,11 +84,10 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
   const handleAddRule = () => {
     setEditingRule(null);
     setAdvancedMode(false);
-    const s1 = { fromHours: 4, toHours: 8, rate: 2000, unit: 'HOURS' };
-    const s2 = { fromHours: 8, toHours: 16, rate: 5000, unit: 'HOURS' };
-    const s3 = { fromHours: 16, toHours: 24, rate: 10000, unit: 'HOURS' };
-    const s4 = { fromHours: 1, toHours: null, rate: 3000, unit: 'DAYS' };
-    const defaultSlabs = [s1, s2, s3, s4];
+    const s1: PenaltySlabUI = { fromHours: 4, toHours: 8, rate: 2000, unit: 'HOURS' };
+    const s2: PenaltySlabUI = { fromHours: 8, toHours: 16, rate: 5000, unit: 'HOURS' };
+    const s3: PenaltySlabUI = { fromHours: 16, toHours: 24, rate: 10000, unit: 'HOURS' };
+    const defaultSlabs: PenaltySlabUI[] = [s1, s2, s3];
     console.log('handleAddRule - setting slabs:', JSON.stringify(defaultSlabs));
     setSlabs(defaultSlabs);
     form.resetFields();
@@ -108,15 +107,15 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
     setEditingRule(rule);
     setAdvancedMode(rule.penaltyCategory === 'CUSTOM');
     
-    const mappedSlabs = (rule.slabs?.length ? rule.slabs : []).map((s: any) => {
+    const mappedSlabs: PenaltySlabUI[] = (rule.slabs?.length ? rule.slabs : []).map((s: any) => {
       if (!s || typeof s !== 'object') return null;
       return {
         fromHours: typeof s.fromHours === 'number' ? Number(s.fromHours) : 0,
         toHours: typeof s.toHours === 'number' ? Number(s.toHours) : null,
         rate: typeof s.rate === 'number' ? Number(s.rate) : 0,
-        unit: s.unit === 'DAYS' ? 'DAYS' : 'HOURS',
+        unit: (s.unit === 'DAYS' ? 'DAYS' : s.unit === 'FIXED_HOURS' ? 'FIXED_HOURS' : s.unit === 'FIXED_DAYS' ? 'FIXED_DAYS' : 'HOURS') as 'HOURS' | 'DAYS' | 'FIXED_HOURS' | 'FIXED_DAYS',
       };
-    }).filter(Boolean);
+    }).filter((x): x is PenaltySlabUI => x !== null);
     
     setSlabs(mappedSlabs.length > 0 ? mappedSlabs : []);
     
@@ -148,7 +147,7 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
   const addSlab = () => {
     const lastSlab = slabs[slabs.length - 1];
     const newFromHours = lastSlab?.toHours || 0;
-    const newSlab = { fromHours: newFromHours, toHours: newFromHours + 8, rate: 2000, unit: 'HOURS' as const };
+    const newSlab: PenaltySlabUI = { fromHours: newFromHours, toHours: newFromHours + 8, rate: 2000, unit: 'HOURS' };
     console.log('Adding slab:', JSON.stringify(newSlab), 'current slabs:', JSON.stringify(slabs));
     setSlabs([...slabs, newSlab]);
   };
@@ -169,6 +168,20 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
       return;
     }
     setSlabs(slabs.filter((_, i) => i !== index));
+  };
+
+  const moveSlabUp = (index: number) => {
+    if (index <= 0) return;
+    const updated = [...slabs];
+    [updated[index - 1], updated[index]] = [updated[index], updated[index - 1]];
+    setSlabs(updated);
+  };
+
+  const moveSlabDown = (index: number) => {
+    if (index >= slabs.length - 1) return;
+    const updated = [...slabs];
+    [updated[index], updated[index + 1]] = [updated[index + 1], updated[index]];
+    setSlabs(updated);
   };
 
   const handleSaveRule = async (values: any) => {
@@ -201,11 +214,12 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
 
       const mappedSlabs = validSlabs.map(s => {
         console.log('Mapping slab:', JSON.stringify(s));
+        let unitVal = s.unit === 'DAYS' ? 'DAYS' : s.unit === 'FIXED_HOURS' ? 'FIXED_HOURS' : s.unit === 'FIXED_DAYS' ? 'FIXED_DAYS' : 'HOURS';
         return {
           fromHours: Number(s.fromHours) || 0,
           toHours: s.toHours != null ? (Number(s.toHours) || null) : null,
           rate: Number(s.rate) || 0,
-          unit: (s.unit === 'DAYS' ? 'DAYS' : 'HOURS'),
+          unit: unitVal,
         };
       });
       
@@ -285,7 +299,7 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
       render: (_: any, r: PenaltyRule) => (
         <Space>
           <a onClick={() => handleEditRule(r)}><EditOutlined /></a>
-          <Popconfirm title="Delete this rule?" onConfirm={() => handleDeleteRule(r.id)}>
+          <Popconfirm title="Delete this rule?" onConfirm={() => r.id && handleDeleteRule(r.id)}>
             <a><DeleteOutlined /></a>
           </Popconfirm>
         </Space>
@@ -309,16 +323,27 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
             <strong>Penalty Slabs:</strong>
             <table style={{ width: '100%', marginTop: 4, fontSize: 11 }}>
               <thead>
-                <tr><th>Time Range</th><th>Penalty</th></tr>
+                <tr><th>Time Range</th><th>Penalty</th><th>Unit</th></tr>
               </thead>
               <tbody>
                 {slabs.map((s, i) => (
                   <tr key={i}>
                     <td>
-                      {s.fromHours}{s.unit === 'DAYS' ? 'd' : 'h'} {s.toHours ? `- ${s.toHours}${s.unit === 'DAYS' ? 'd' : 'h'}` : '+ (ongoing)'} 
-                      {s.unit === 'DAYS' && <span style={{ color: '#52c41a' }}> [per day]</span>}
+                      {s.fromHours}{(s.unit === 'DAYS' || s.unit === 'FIXED_DAYS') ? 'd' : 'h'} 
+                      {s.toHours != null ? ` - ${s.toHours}${(s.unit === 'DAYS' || s.unit === 'FIXED_DAYS') ? 'd' : 'h'}` : ` - ∞`}
                     </td>
-                    <td>₹{s.rate.toLocaleString()}{s.unit === 'DAYS' && '/day'}</td>
+                    <td>
+                      ₹{s.rate.toLocaleString()}
+                      {s.unit === 'DAYS' ? '/day' : s.unit === 'FIXED_HOURS' ? ' (fixed/hr)' : s.unit === 'FIXED_DAYS' ? ' (fixed/day)' : '/hr'}
+                    </td>
+                    <td>
+                      <span style={{ 
+                        color: s.unit === 'DAYS' || s.unit === 'FIXED_DAYS' ? '#52c41a' : s.unit === 'FIXED_HOURS' ? '#1890ff' : '#666',
+                        fontSize: 11 
+                      }}>
+                        {s.unit === 'DAYS' ? 'Per Day' : s.unit === 'FIXED_HOURS' ? 'Fixed/Hr' : s.unit === 'FIXED_DAYS' ? 'Fixed/Day' : 'Per Hour'}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -429,24 +454,35 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
               })}
               columns={[
                 {
-                  title: 'From (hrs)',
+                  title: 'From',
                   dataIndex: 'fromHours',
-                  width: 100,
+                  width: 80,
                   render: (v: number, record: any) => (
                     <InputNumber min={0} value={v} onChange={(val) => updateSlab(record.key, 'fromHours', val)} style={{ width: '100%' }} />
                   ),
                 },
                 {
-                  title: 'To (hrs)',
+                  title: 'To',
                   dataIndex: 'toHours',
-                  width: 130,
-                  render: (v: number | null, record: any) => (
-                    v === null ? (
-                      <span style={{ color: '#52c41a', fontWeight: 500, fontSize: 12 }}>∞ Per Day</span>
-                    ) : (
-                      <InputNumber min={0} value={v} onChange={(val) => updateSlab(record.key, 'toHours', val)} style={{ width: '100%' }} placeholder="∞" />
-                    )
-                  ),
+                  width: 150,
+                  render: (v: number | null, record: any, idx: number) => {
+                    const unit = slabs[idx]?.unit || 'HOURS';
+                    const unitLabel = unit === 'DAYS' ? 'Per Day' : unit === 'FIXED_HOURS' ? 'Fixed/Hr' : unit === 'FIXED_DAYS' ? 'Fixed/Day' : '';
+                    if (v === null) {
+                      return (
+                        <Space size={4}>
+                          <span style={{ color: '#52c41a', fontWeight: 500, fontSize: 12 }}>∞ {unitLabel}</span>
+                          <Button type="text" size="small" onClick={() => updateSlab(record.key, 'toHours', (slabs[idx]?.fromHours || 0) + 8)} style={{ padding: 2, height: 20, fontSize: 11 }}>Set Limit</Button>
+                        </Space>
+                      );
+                    }
+                    return (
+                      <Space size={4}>
+                        <InputNumber min={0} value={v} onChange={(val) => updateSlab(record.key, 'toHours', val)} style={{ width: 70 }} placeholder="∞" />
+                        <Button type="text" size="small" onClick={() => updateSlab(record.key, 'toHours', null)} style={{ padding: 2, height: 20, fontSize: 11 }} title="Set infinite">∞</Button>
+                      </Space>
+                    );
+                  },
                 },
                 {
                   title: 'Penalty Amount (₹)',
@@ -457,20 +493,32 @@ export default function ContractPenaltyRulesPanel({ contractId, onClose }: Props
                   ),
                 },
                 {
-                  title: 'Per Day?',
+                  title: 'Unit',
                   dataIndex: 'unit',
-                  width: 100,
+                  width: 110,
                   render: (v: string, record: any) => (
                     <Select
                       size="small"
                       value={v || 'HOURS'}
                       onChange={(val) => updateSlab(record.key, 'unit', val)}
                       options={[
-                        { label: 'Hrs', value: 'HOURS' },
-                        { label: 'Days', value: 'DAYS' },
+                        { label: 'Per Hr', value: 'HOURS' },
+                        { label: 'Per Day', value: 'DAYS' },
+                        { label: 'Fixed/Hr', value: 'FIXED_HOURS' },
+                        { label: 'Fixed/Day', value: 'FIXED_DAYS' },
                       ]}
-                      style={{ width: 70 }}
+                      style={{ width: 80 }}
                     />
+                  ),
+                },
+                {
+                  title: 'Order',
+                  width: 80,
+                  render: (_: any, record: any, idx: number) => (
+                    <Space size={4}>
+                      <Button type="text" size="small" icon={<ArrowUpOutlined />} onClick={() => moveSlabUp(idx)} disabled={idx === 0} style={{ padding: 4, height: 24 }} />
+                      <Button type="text" size="small" icon={<ArrowDownOutlined />} onClick={() => moveSlabDown(idx)} disabled={idx === slabs.length - 1} style={{ padding: 4, height: 24 }} />
+                    </Space>
                   ),
                 },
                 {

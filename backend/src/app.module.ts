@@ -20,6 +20,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { ReportsModule } from './reports/reports.module';
 import { JobsModule } from './jobs/jobs.module';
 import { IntegrationsModule } from './integrations/integrations.module';
+import { StagesModule } from './stages/stages.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { IntegrationsModule } from './integrations/integrations.module';
     ReportsModule,
     JobsModule,
     IntegrationsModule,
+    StagesModule,
   ],
   providers: [PrismaService],
 })

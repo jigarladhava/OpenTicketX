@@ -146,31 +146,53 @@ export class ContractsService {
     return this.prisma.contract.update({ where: { id }, data: { status } });
   }
 
-  async addPenaltyRule(contractId: string, dto: any) {
+async addPenaltyRule(contractId: string, dto: any) {
+    console.log('=== ADD PENALTY RULE ===');
+    console.log('contractId:', contractId);
+    console.log('dto:', JSON.stringify(dto));
+    console.log('dto.slabs:', JSON.stringify(dto.slabs));
+    console.log('typeof dto.slabs:', typeof dto.slabs);
+    console.log('Array.isArray(dto.slabs):', Array.isArray(dto.slabs));
+    
     const contract = await this.prisma.contract.findUnique({ where: { id: contractId } });
     if (!contract) {
       throw new NotFoundException(`Contract with ID ${contractId} not found`);
     }
 
-    console.log('addPenaltyRule service received dto:', JSON.stringify(dto));
-    console.log('dto.slabs type:', typeof dto.slabs, Array.isArray(dto.slabs));
-    if (dto.slabs) {
-      console.log('dto.slabs[0] type:', typeof dto.slabs[0], JSON.stringify(dto.slabs[0]));
+    const { slabs, ...ruleData } = dto;
+    
+    console.log('AFTER destructuring:');
+    console.log('slabs:', slabs, 'type:', typeof slabs, 'isArray:', Array.isArray(slabs));
+    console.log('ruleData.slabs:', ruleData.slabs);
+    console.log('ruleData:', JSON.stringify(ruleData));
+    
+    const slabsData = slabs;
+    console.log('slabsData === slabs:', slabsData === slabs);
+    console.log('Array.isArray(slabsData):', Array.isArray(slabsData));
+    if (Array.isArray(slabsData)) {
+      console.log('slabsData.length:', slabsData.length);
+      slabsData.forEach((s, i) => console.log(`slabsData[${i}]:`, JSON.stringify(s), 'typeof:', typeof s));
     }
 
-    const { slabs, ...ruleData } = dto;
-
-    console.log('=== ADD PENALTY RULE DEBUG ===');
-    console.log('dto:', JSON.stringify(dto));
-    console.log('dto.slabs:', JSON.stringify(dto.slabs), 'type:', typeof dto.slabs);
-    console.log('dto.slabs[0]:', dto.slabs[0]);
-    console.log('...ruleData:', JSON.stringify(ruleData));
+    const createData: any = {
+      contractId,
+      ...ruleData,
+    };
+    
+    if (slabsData && Array.isArray(slabsData) && slabsData.length > 0) {
+      createData.slabs = { create: slabsData.map((s: any) => ({
+        fromHours: typeof s.fromHours === 'number' ? s.fromHours : 0,
+        toHours: s.toHours != null ? (typeof s.toHours === 'number' ? s.toHours : null) : null,
+        rate: typeof s.rate === 'number' ? s.rate : 0,
+        unit: s.unit === 'DAYS' ? 'DAYS' : 'HOURS',
+      }))};
+    }
+    
+    console.log('createData:', JSON.stringify(createData));
+    console.log('createData.slabs:', JSON.stringify(createData.slabs));
 
     return this.prisma.contractPenaltyRule.create({
-      data: {
-        contractId,
-        ...ruleData,
-      },
+      data: createData,
       include: { slabs: true },
     });
   }
