@@ -97,35 +97,4 @@ export class ContractsController {
   removeUserFromContract(@Param('id') id: string, @Param('userId') userId: string) {
     return this.contractsService.removeUserFromContract(id, userId);
   }
-
-  @Get(':id/vendor-shares')
-  @ApiOperation({ summary: 'Get vendor shares for a contract' })
-  getVendorShares(@Param('id') id: string) {
-    return this.contractsService.getVendorShares(id);
-  }
-
-  @Post(':id/vendor-shares')
-  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN, UserRoleType.MANAGER)
-  @ApiOperation({ summary: 'Add a vendor share to a contract' })
-  addVendorShare(@Param('id') id: string, @Body() dto: { vendorId: string; sharePercent: number; isPrimary?: boolean }) {
-    return this.contractsService.addVendorShare(id, dto);
-  }
-
-  @Put(':id/vendor-shares/:shareId')
-  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN, UserRoleType.MANAGER)
-  @ApiOperation({ summary: 'Update a vendor share' })
-  updateVendorShare(
-    @Param('id') id: string,
-    @Param('shareId') shareId: string,
-    @Body() dto: { sharePercent?: number; isPrimary?: boolean },
-  ) {
-    return this.contractsService.updateVendorShare(id, shareId, dto);
-  }
-
-  @Delete(':id/vendor-shares/:shareId')
-  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN, UserRoleType.MANAGER)
-  @ApiOperation({ summary: 'Remove a vendor share' })
-  removeVendorShare(@Param('id') id: string, @Param('shareId') shareId: string) {
-    return this.contractsService.removeVendorShare(id, shareId);
-  }
 }

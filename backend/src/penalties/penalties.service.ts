@@ -114,7 +114,6 @@ export class PenaltiesService {
           include: {
             penaltyRules: { include: { slabs: true }, where: { isActive: true } },
             vendor: true,
-            vendorShares: { include: { vendor: true } },
             instruments: { include: { instrument: true } },
             workingHoursProfile: true,
           },
@@ -141,59 +140,37 @@ export class PenaltiesService {
     const now = new Date();
     const billingCycle = `${now.toLocaleString('en-US', { month: 'short' })} ${now.getFullYear()}`;
 
-    const shares = ticket.contract.vendorShares?.length > 0 ? ticket.contract.vendorShares : undefined;
-
-    const createCalculation = async (vendorId: string, sharePercent: number) => {
-      const shareRatio = sharePercent / 100;
-      const shareTotal = totalPenaltyAmount * shareRatio;
-      const shareCapped = Math.min(shareTotal, cappedPenaltyAmount * shareRatio);
-
-      const penaltyCalculation = await this.prisma.penaltyCalculation.create({
-        data: {
-          penaltyNumber: `PEN-${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}-${Date.now().toString().slice(-6)}`,
-          ticketId,
-          contractId: ticket.contractId,
-          vendorId,
-          billingCycle,
-          status: PenaltyStatus.DRAFT,
-          totalPenaltyAmount: shareTotal,
-          penaltyCapAmount: penaltyCapAmount * shareRatio,
-          cappedPenaltyAmount: shareCapped,
-          finalPenaltyAmount: shareCapped,
-          items: {
-            create: penaltyItems.map((item) => ({
-              penaltyCategory: item.penaltyCategory,
-              description: `${item.description} (vendor share ${sharePercent}%)`,
-              calculationDetails: { ...item.calculationDetails, vendorSharePercent: sharePercent },
-              quantity: item.quantity * shareRatio,
-              rate: item.rate,
-              amount: item.amount * shareRatio,
-            })),
-          },
+    const penaltyCalculation = await this.prisma.penaltyCalculation.create({
+      data: {
+        penaltyNumber: `PEN-${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}-${Date.now().toString().slice(-6)}`,
+        ticketId,
+        contractId: ticket.contractId,
+        vendorId: ticket.vendorId ?? ticket.contract.vendorId,
+        billingCycle,
+        status: PenaltyStatus.DRAFT,
+        totalPenaltyAmount,
+        penaltyCapAmount,
+        cappedPenaltyAmount,
+        finalPenaltyAmount: cappedPenaltyAmount,
+        items: {
+          create: penaltyItems.map((item) => ({
+            penaltyCategory: item.penaltyCategory,
+            description: item.description,
+            calculationDetails: item.calculationDetails,
+            quantity: item.quantity,
+            rate: item.rate,
+            amount: item.amount,
+          })),
         },
-        include: { items: true },
-      });
+      },
+      include: { items: true },
+    });
 
-      await this.prisma.ticketPenalty.create({
-        data: { ticketId, penaltyCalculationId: penaltyCalculation.id },
-      });
+    await this.prisma.ticketPenalty.create({
+      data: { ticketId, penaltyCalculationId: penaltyCalculation.id },
+    });
 
-      return penaltyCalculation;
-    };
-
-    if (shares) {
-      const results = [];
-      for (const share of shares) {
-        results.push(await createCalculation(share.vendorId, share.sharePercent));
-      }
-      return { calculations: results, totalPenaltyAmount, cappedPenaltyAmount };
-    }
-
-    const calculation = await createCalculation(
-      ticket.vendorId ?? ticket.contract.vendorId,
-      100,
-    );
-    return { calculations: [calculation], totalPenaltyAmount, cappedPenaltyAmount };
+    return penaltyCalculation;
   }
 
   private async buildPenaltyItems(ticket: any) {
@@ -242,18 +219,15 @@ export class PenaltiesService {
             if (timer.elapsedHours > timer.targetHours) {
               const breachHours = timer.elapsedHours - timer.targetHours;
               const ruleMode = rule.calculationMode || 'HIGHEST';
-              const countAll = rule.countAllHoursAfterBreach !== false;
 
               let penaltyAmount = 0;
               const applicableSlabs: any[] = [];
-              let matched = false;
 
               for (const slab of rule.slabs) {
                 const slabFromHours = slab.unit === 'DAYS' ? slab.fromHours * 24 : slab.fromHours;
                 const slabToHours = slab.toHours === null ? null : (slab.unit === 'DAYS' ? slab.toHours * 24 : slab.toHours);
 
                 if (breachHours >= slabFromHours && (slabToHours === null || breachHours < slabToHours)) {
-                  matched = true;
                   if (ruleMode === 'CUMULATIVE') {
                     applicableSlabs.push(slab);
                   } else {
@@ -261,10 +235,6 @@ export class PenaltiesService {
                     break;
                   }
                 }
-              }
-
-              if (!matched && !countAll) {
-                // When countAllHoursAfterBreach is false and no slab matched, do not apply generic rate.
               }
 
               if (ruleMode === 'CUMULATIVE' && applicableSlabs.length > 0) {

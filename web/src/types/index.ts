@@ -161,7 +161,6 @@ export interface Contract {
   instruments?: any[];
   penaltyRules?: any[];
   contractUsers?: { id: string; userId: string; user: User }[];
-  vendorShares?: { id: string; vendorId: string; sharePercent: number; isPrimary: boolean; vendor?: Vendor }[];
   _count?: { tickets: number; penaltyCalculations: number };
 }
 

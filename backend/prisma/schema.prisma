@@ -259,7 +259,6 @@ model Vendor {
   contracts       Contract[]
   tickets         Ticket[]
   contractorUsers UserContractor[]
-  contractShares  ContractVendorShare[]
 
   @@index([status])
   @@index([vendorType])
@@ -425,7 +424,6 @@ model Contract {
   tickets             Ticket[]
   penaltyCalculations PenaltyCalculation[]
   contractUsers       ContractUser[]
-  vendorShares        ContractVendorShare[]
 
   @@index([vendorId])
   @@index([status])
@@ -442,23 +440,6 @@ model ContractSite {
   @@unique([contractId, siteId])
   @@index([contractId])
   @@index([siteId])
-}
-
-model ContractVendorShare {
-  id           String   @id @default(uuid())
-  contractId   String
-  vendorId     String
-  sharePercent Float    @default(100)
-  isPrimary    Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  vendor   Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
-
-  @@unique([contractId, vendorId])
-  @@index([contractId])
-  @@index([vendorId])
 }
 
 model ContractInstrument {

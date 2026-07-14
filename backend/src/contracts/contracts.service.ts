@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../config/prisma.service';
 import { CreateContractDto } from './dto/create-contract.dto';
 import { UpdateContractDto } from './dto/update-contract.dto';
@@ -9,25 +9,6 @@ import { ContractStatus } from '@prisma/client';
 export class ContractsService {
   constructor(private prisma: PrismaService) {}
 
-  private resolvePrimaryVendorId(vendorShares?: { vendorId?: string; isPrimary?: boolean }[]) {
-    if (!vendorShares || vendorShares.length === 0) return undefined;
-    const primary = vendorShares.find((s) => s.isPrimary);
-    return primary?.vendorId ?? vendorShares[0].vendorId;
-  }
-
-  private validateVendorShares(vendorShares?: { vendorId?: string; sharePercent?: number }[]) {
-    if (!vendorShares) return;
-    if (vendorShares.length === 0) return;
-    const total = vendorShares.reduce((sum, s) => sum + (s.sharePercent ?? 0), 0);
-    if (Math.abs(total - 100) > 0.01) {
-      throw new BadRequestException(`Vendor share percentages must total 100 (got ${total})`);
-    }
-    const vendorIds = vendorShares.map((s) => s.vendorId);
-    if (new Set(vendorIds).size !== vendorIds.length) {
-      throw new BadRequestException('Duplicate vendor in share list');
-    }
-  }
-
   async create(dto: CreateContractDto) {
     const existing = await this.prisma.contract.findUnique({
       where: { contractNumber: dto.contractNumber },
@@ -36,19 +17,11 @@ export class ContractsService {
       throw new ConflictException(`Contract number ${dto.contractNumber} already exists`);
     }
 
-    this.validateVendorShares(dto.vendorShares);
-
-    const { siteIds, instrumentIds, vendorShares, ...contractData } = dto;
-
-    const vendorId = dto.vendorId ?? this.resolvePrimaryVendorId(vendorShares);
-    if (!vendorId) {
-      throw new BadRequestException('Either vendorId or vendorShares is required');
-    }
+    const { siteIds, instrumentIds, ...contractData } = dto;
 
     return this.prisma.contract.create({
       data: {
         ...contractData,
-        vendorId,
         startDate: new Date(dto.startDate),
         endDate: new Date(dto.endDate),
         contractValue: dto.contractValue ? dto.contractValue : null,
@@ -58,16 +31,12 @@ export class ContractsService {
         instruments: instrumentIds
           ? { create: instrumentIds.map((instrumentId) => ({ instrumentId })) }
           : undefined,
-        vendorShares: vendorShares
-          ? { create: vendorShares.map((s) => ({ vendorId: s.vendorId, sharePercent: s.sharePercent, isPrimary: s.isPrimary ?? false })) }
-          : undefined,
       },
       include: {
         vendor: true,
         tenderType: true,
         sites: { include: { contract: { select: { id: true } } } },
         instruments: { include: { instrument: true } },
-        vendorShares: { include: { vendor: { select: { id: true, vendorName: true, vendorCode: true } } } },
       },
     });
   }
@@ -98,7 +67,6 @@ export class ContractsService {
         include: {
           vendor: { select: { id: true, vendorName: true, vendorCode: true } },
           tenderType: { select: { id: true, tenderName: true } },
-          vendorShares: { include: { vendor: { select: { id: true, vendorName: true, vendorCode: true } } } },
           _count: { select: { tickets: true, penaltyCalculations: true } },
         },
       }),
@@ -123,7 +91,6 @@ export class ContractsService {
         instruments: { include: { instrument: true } },
         penaltyRules: { include: { slabs: true } },
         contractUsers: { include: { user: { include: { roles: true } } } },
-        vendorShares: { include: { vendor: { select: { id: true, vendorName: true, vendorCode: true } } } },
       },
     });
     if (!contract) {
@@ -133,17 +100,12 @@ export class ContractsService {
   }
 
   async update(id: string, dto: UpdateContractDto) {
-    const contract = await this.prisma.contract.findUnique({
-      where: { id },
-      include: { vendorShares: true },
-    });
+    const contract = await this.prisma.contract.findUnique({ where: { id } });
     if (!contract) {
       throw new NotFoundException(`Contract with ID ${id} not found`);
     }
 
-    this.validateVendorShares(dto.vendorShares);
-
-    const { siteIds, instrumentIds, vendorShares, ...updateData } = dto;
+    const { siteIds, instrumentIds, ...updateData } = dto;
 
     if (siteIds) {
       await this.prisma.contractSite.deleteMany({ where: { contractId: id } });
@@ -159,25 +121,10 @@ export class ContractsService {
       });
     }
 
-    if (vendorShares) {
-      await this.prisma.contractVendorShare.deleteMany({ where: { contractId: id } });
-      await this.prisma.contractVendorShare.createMany({
-        data: vendorShares.map((s) => ({
-          contractId: id,
-          vendorId: s.vendorId,
-          sharePercent: s.sharePercent,
-          isPrimary: s.isPrimary ?? false,
-        })),
-      });
-    }
-
-    const vendorId = dto.vendorId ?? (vendorShares ? this.resolvePrimaryVendorId(vendorShares) : undefined);
-
     return this.prisma.contract.update({
       where: { id },
       data: {
         ...updateData,
-        vendorId,
         startDate: updateData.startDate ? new Date(updateData.startDate) : undefined,
         endDate: updateData.endDate ? new Date(updateData.endDate) : undefined,
         contractValue: updateData.contractValue ? updateData.contractValue : undefined,
@@ -187,7 +134,6 @@ export class ContractsService {
         tenderType: true,
         sites: true,
         instruments: { include: { instrument: true } },
-        vendorShares: { include: { vendor: { select: { id: true, vendorName: true, vendorCode: true } } } },
       },
     });
   }
@@ -340,79 +286,5 @@ export class ContractsService {
 
     await this.prisma.contractUser.delete({ where: { id: assignment.id } });
     return { message: 'User removed from contract successfully' };
-  }
-
-  async getVendorShares(contractId: string) {
-    const contract = await this.prisma.contract.findUnique({ where: { id: contractId } });
-    if (!contract) throw new NotFoundException(`Contract with ID ${contractId} not found`);
-
-    return this.prisma.contractVendorShare.findMany({
-      where: { contractId },
-      include: { vendor: { select: { id: true, vendorName: true, vendorCode: true } } },
-      orderBy: { createdAt: 'asc' },
-    });
-  }
-
-  async addVendorShare(contractId: string, dto: { vendorId: string; sharePercent: number; isPrimary?: boolean }) {
-    const contract = await this.prisma.contract.findUnique({
-      where: { id: contractId },
-      include: { vendorShares: true },
-    });
-    if (!contract) throw new NotFoundException(`Contract with ID ${contractId} not found`);
-
-    const existing = contract.vendorShares.find((s) => s.vendorId === dto.vendorId);
-    if (existing) throw new ConflictException('Vendor is already part of this contract');
-
-    const newTotal = contract.vendorShares.reduce((sum, s) => sum + s.sharePercent, 0) + dto.sharePercent;
-    if (newTotal > 100) {
-      throw new BadRequestException(`Total vendor share would exceed 100% (new total ${newTotal})`);
-    }
-
-    if (dto.isPrimary) {
-      await this.prisma.contractVendorShare.updateMany({
-        where: { contractId },
-        data: { isPrimary: false },
-      });
-    }
-
-    return this.prisma.contractVendorShare.create({
-      data: {
-        contractId,
-        vendorId: dto.vendorId,
-        sharePercent: dto.sharePercent,
-        isPrimary: dto.isPrimary ?? false,
-      },
-      include: { vendor: { select: { id: true, vendorName: true, vendorCode: true } } },
-    });
-  }
-
-  async updateVendorShare(contractId: string, shareId: string, dto: { sharePercent?: number; isPrimary?: boolean }) {
-    const share = await this.prisma.contractVendorShare.findUnique({ where: { id: shareId } });
-    if (!share || share.contractId !== contractId) {
-      throw new NotFoundException('Vendor share not found');
-    }
-
-    if (dto.isPrimary) {
-      await this.prisma.contractVendorShare.updateMany({
-        where: { contractId },
-        data: { isPrimary: false },
-      });
-    }
-
-    return this.prisma.contractVendorShare.update({
-      where: { id: shareId },
-      data: { sharePercent: dto.sharePercent, isPrimary: dto.isPrimary },
-      include: { vendor: { select: { id: true, vendorName: true, vendorCode: true } } },
-    });
-  }
-
-  async removeVendorShare(contractId: string, shareId: string) {
-    const share = await this.prisma.contractVendorShare.findUnique({ where: { id: shareId } });
-    if (!share || share.contractId !== contractId) {
-      throw new NotFoundException('Vendor share not found');
-    }
-
-    await this.prisma.contractVendorShare.delete({ where: { id: shareId } });
-    return { message: 'Vendor share removed' };
   }
 }

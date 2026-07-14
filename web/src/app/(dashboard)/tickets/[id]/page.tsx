@@ -137,8 +137,7 @@ export default function TicketDetailPage() {
   const handleCalculatePenalty = async () => {
     try {
       const { data } = await penaltiesApi.calculate(id);
-      const calculations = data.calculations || [];
-      setPenaltyCalculation(calculations[0] || null);
+      setPenaltyCalculation(data);
       const { data: updatedTicket } = await ticketsApi.get(id);
       setTicket(updatedTicket);
       messageApi.success('Penalty calculated successfully');

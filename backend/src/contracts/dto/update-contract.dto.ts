@@ -1,7 +1,5 @@
-import { IsString, IsOptional, IsDateString, IsNumber, IsEnum, IsArray, ValidateNested } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsString, IsOptional, IsDateString, IsNumber, IsEnum, IsArray } from 'class-validator';
 import { ContractStatus } from '@prisma/client';
-import { ContractVendorShareDto } from './contract-vendor-share.dto';
 
 export class UpdateContractDto {
   @IsOptional()
@@ -53,10 +51,4 @@ export class UpdateContractDto {
   @IsArray()
   @IsString({ each: true })
   instrumentIds?: string[];
-
-  @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => ContractVendorShareDto)
-  vendorShares?: ContractVendorShareDto[];
 }
