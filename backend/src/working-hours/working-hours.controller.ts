@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { WorkingHoursService } from './working-hours.service';
 import { CreateWorkingHoursProfileDto } from './dto/create-working-hours-profile.dto';
@@ -40,6 +40,13 @@ export class WorkingHoursController {
   @ApiOperation({ summary: 'Update working hours profile' })
   update(@Param('id') id: string, @Body() dto: UpdateWorkingHoursProfileDto) {
     return this.workingHoursService.update(id, dto);
+  }
+
+  @Delete(':id')
+  @Roles(UserRoleType.SUPER_ADMIN, UserRoleType.ADMIN)
+  @ApiOperation({ summary: 'Delete a working hours profile' })
+  remove(@Param('id') id: string) {
+    return this.workingHoursService.remove(id);
   }
 
   @Put(':profileId/schedules/:scheduleId')

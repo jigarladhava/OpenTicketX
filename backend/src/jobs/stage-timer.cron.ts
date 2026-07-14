@@ -95,7 +95,7 @@ export class StageTimerCron {
 
       const now = new Date();
       for (const stage of breachedStages) {
-        if (stage.elapsedHours > stage.targetHours) {
+        if (stage.elapsedHours != null && stage.elapsedHours > stage.targetHours) {
           const breachHours = stage.elapsedHours - stage.targetHours;
           
           const existingLog = await this.prisma.sLAEventLog.findFirst({

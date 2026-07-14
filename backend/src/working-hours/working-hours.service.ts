@@ -91,6 +91,15 @@ export class WorkingHoursService {
     });
   }
 
+  async remove(id: string) {
+    const profile = await this.prisma.workingHoursProfile.findUnique({ where: { id } });
+    if (!profile) {
+      throw new NotFoundException(`Working Hours Profile with ID ${id} not found`);
+    }
+    await this.prisma.workingHoursProfile.delete({ where: { id } });
+    return { message: 'Working Hours Profile deleted' };
+  }
+
   async updateSchedule(profileId: string, scheduleId: string, dto: any) {
     const schedule = await this.prisma.dailySchedule.findFirst({
       where: { id: scheduleId, workingHoursProfileId: profileId },

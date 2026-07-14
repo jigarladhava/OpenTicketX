@@ -74,7 +74,7 @@ export default function UsersPage() {
   };
 
   const handleEdit = (user: User) => {
-    const vendorId = user.contractorUsers?.length > 0 ? user.contractorUsers[0].vendorId : undefined;
+    const vendorId = (user.contractorUsers?.length ?? 0) > 0 ? user.contractorUsers?.[0].vendorId : undefined;
     const formValues = {
       email: user.email,
       firstName: user.firstName,
@@ -279,9 +279,9 @@ export default function UsersPage() {
             {({ getFieldValue }) => (
               getFieldValue('userType') === 'CONTRACTOR' && (
                 <>
-                  {editingUser?.contractorUsers?.length > 0 ? (
+                  {(editingUser?.contractorUsers?.length ?? 0) > 0 ? (
                     <Form.Item label="Contractor / Vendor">
-                      <Input disabled value={editingUser.contractorUsers[0].vendor?.vendorName || editingUser.contractorUsers[0].vendorId || ''} />
+                      <Input disabled value={editingUser?.contractorUsers?.[0]?.vendor?.vendorName || editingUser?.contractorUsers?.[0]?.vendorId || ''} />
                       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4 }}>
                         To change contractor, use the "Switch" action in the Actions column.
                       </Typography.Text>

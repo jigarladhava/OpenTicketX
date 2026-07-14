@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Select, Space, Typography, Popconfirm, message, App, Divider, Card } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, Space, Typography, Popconfirm, message, App, Divider, Card, Checkbox } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, SettingOutlined } from '@ant-design/icons';
 import { contractsApi } from '@/services/endpoints';
 
@@ -28,6 +28,7 @@ interface StageTransition {
 
 interface Props {
   contractId: string;
+  onClose?: () => void;
 }
 
 export default function ContractStagesPanel({ contractId, onClose }: Props) {
@@ -50,9 +51,8 @@ export default function ContractStagesPanel({ contractId, onClose }: Props) {
   const fetchStages = async () => {
     setLoading(true);
     try {
-      const { data } = await contractsApi.get(contractId);
-      const contract = data;
-      setStages(contract.stageDefinitions || []);
+      const { data } = await contractsApi.getStages(contractId);
+      setStages(data || []);
     } catch {
       messageApi.error('Failed to load stages');
     } finally {
@@ -62,7 +62,7 @@ export default function ContractStagesPanel({ contractId, onClose }: Props) {
 
   const fetchTransitions = async () => {
     try {
-      const { data } = await fetch(`/api/contracts/${contractId}/stages/transitions`).then(r => r.json());
+      const { data } = await contractsApi.getTransitions(contractId);
       setTransitions(data || []);
     } catch {
       messageApi.error('Failed to load transitions');
@@ -106,18 +106,10 @@ export default function ContractStagesPanel({ contractId, onClose }: Props) {
       };
 
       if (editingStage) {
-        await fetch(`/api/contracts/${contractId}/stages/${editingStage.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
+        await contractsApi.updateStage(contractId, editingStage.id, payload);
         messageApi.success('Stage updated');
       } else {
-        await fetch(`/api/contracts/${contractId}/stages`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
+        await contractsApi.createStage(contractId, payload);
         messageApi.success('Stage created');
       }
       setStageModalOpen(false);
@@ -129,7 +121,7 @@ export default function ContractStagesPanel({ contractId, onClose }: Props) {
 
   const handleDeleteStage = async (stageId: string) => {
     try {
-      await fetch(`/api/contracts/${contractId}/stages/${stageId}`, { method: 'DELETE' });
+      await contractsApi.deleteStage(contractId, stageId);
       messageApi.success('Stage deleted');
       fetchStages();
     } catch {
@@ -156,18 +148,10 @@ export default function ContractStagesPanel({ contractId, onClose }: Props) {
       };
 
       if (editingTransition) {
-        await fetch(`/api/contracts/${contractId}/stages/transitions/${editingTransition.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
+        await contractsApi.updateTransition(contractId, editingTransition.id, payload);
         messageApi.success('Transition updated');
       } else {
-        await fetch(`/api/contracts/${contractId}/stages/transitions`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
+        await contractsApi.createTransition(contractId, payload);
         messageApi.success('Transition created');
       }
       setTransitionModalOpen(false);
@@ -179,7 +163,7 @@ export default function ContractStagesPanel({ contractId, onClose }: Props) {
 
   const handleDeleteTransition = async (transitionId: string) => {
     try {
-      await fetch(`/api/contracts/${contractId}/stages/transitions/${transitionId}`, { method: 'DELETE' });
+      await contractsApi.deleteTransition(contractId, transitionId);
       messageApi.success('Transition deleted');
       fetchTransitions();
     } catch {
@@ -369,10 +353,7 @@ export default function ContractStagesPanel({ contractId, onClose }: Props) {
             <Input placeholder="e.g., Start Repair" />
           </Form.Item>
           <Form.Item name="requiresInput" valuePropName="checked" initialValue={false}>
-            <Space>
-              <input type="checkbox" />
-              <span>Requires user input when triggered</span>
-            </Space>
+            <Checkbox>Requires user input when triggered</Checkbox>
           </Form.Item>
           <Form.Item name="inputLabel" label="Input Label (if requires input)">
             <Input placeholder="e.g., Select repair type" />

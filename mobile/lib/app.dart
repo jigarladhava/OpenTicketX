@@ -14,7 +14,15 @@ class MaintenanceTicketingApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         Provider<ApiClient>(create: (_) => ApiClient()),
-        ChangeNotifierProvider<AuthService>(create: (context) => AuthService(context.read<ApiClient>())),
+        ChangeNotifierProvider<AuthService>(create: (context) {
+          final apiClient = context.read<ApiClient>();
+          final authService = AuthService(apiClient);
+          apiClient.setRefreshCallback(() async {
+            final success = await authService.refreshAccessToken();
+            return success ? apiClient.accessToken : null;
+          });
+          return authService;
+        }),
       ],
       child: MaterialApp(
         title: 'Maintenance Tickets',

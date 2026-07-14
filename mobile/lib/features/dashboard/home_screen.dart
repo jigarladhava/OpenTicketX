@@ -28,13 +28,52 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final api = context.read<ApiClient>();
       final stats = await api.get('/tickets/dashboard');
+      final normalized = _normalizeDashboard(stats);
       setState(() {
-        _dashboardStats = stats;
+        _dashboardStats = normalized;
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       setState(() => _loading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to load dashboard: ${e.toString()}'),
+            backgroundColor: AppTheme.dangerColor,
+          ),
+        );
+      }
     }
+  }
+
+  Map<String, dynamic> _normalizeDashboard(Map<String, dynamic> stats) {
+    if (stats.containsKey('kpis') || stats.containsKey('sla') || stats.containsKey('tickets') || stats.containsKey('recentTickets')) {
+      return stats;
+    }
+
+    final sla = stats['sla'] as Map<String, dynamic>? ?? {};
+
+    return {
+      'kpis': {
+        'activeTickets': _asInt(stats['totalActive']),
+      },
+      'sla': {
+        'warning': _asInt(sla['warning']),
+        'breached': _asInt(sla['breached']),
+      },
+      'tickets': {
+        'resolvedToday': _asInt(stats['totalResolvedThisMonth']),
+      },
+      'recentTickets': stats['recentTickets'] ?? stats['tickets'] ?? [],
+    };
+  }
+
+  int _asInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    if (value is String) return int.tryParse(value) ?? 0;
+    return 0;
   }
 
   @override
@@ -143,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: AppTheme.getSlaColor(slaStatus).withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                decoration: BoxDecoration(color: AppTheme.getSlaColor(slaStatus).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
                 child: Text('SLA: $slaStatus', style: TextStyle(color: AppTheme.getSlaColor(slaStatus), fontSize: 11)),
               ),
             ]),

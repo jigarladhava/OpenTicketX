@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Table, Input, Select, Button, Card, Typography, Modal, Form, Space, App, Tag, Drawer, Tabs } from 'antd';
+import { Table, Input, Select, Button, Card, Typography, Modal, Form, Space, App, Tag, Drawer, Tabs, Switch } from 'antd';
 import { PlusOutlined, SearchOutlined, SettingOutlined, NodeExpandOutlined } from '@ant-design/icons';
 import { contractsApi, vendorsApi, tenderTypesApi, slaProfilesApi } from '@/services/endpoints';
 import { Contract, Vendor, TenderType, PaginatedResponse, SLAProfile } from '@/types';
@@ -53,12 +53,19 @@ export default function ContractsPage() {
   useEffect(() => { fetchData(); fetchDropdowns(); }, []);
 
   const handleSave = async (values: any) => {
+    const payload = { ...values };
+    const shares = (payload.vendorShares || []).filter((s: any) => s?.vendorId && s?.sharePercent > 0);
+    if (shares.length === 0 && !editingContract) {
+      delete payload.vendorShares;
+    } else {
+      payload.vendorShares = shares;
+    }
     try {
       if (editingContract) {
-        await contractsApi.update(editingContract.id, values);
+        await contractsApi.update(editingContract.id, payload);
         messageApi.success('Contract updated');
       } else {
-        await contractsApi.create(values);
+        await contractsApi.create(payload);
         messageApi.success('Contract created');
       }
       setModalOpen(false);
@@ -85,7 +92,25 @@ export default function ContractsPage() {
   const columns = [
     { title: 'Contract No.', dataIndex: 'contractNumber', key: 'contractNumber' },
     { title: 'Contract Name', dataIndex: 'contractName', key: 'contractName' },
-    { title: 'Vendor', key: 'vendor', render: (_: any, r: Contract) => r.vendor?.vendorName ?? '-' },
+    {
+      title: 'Vendors',
+      key: 'vendors',
+      render: (_: any, r: Contract) => {
+        const shares = r.vendorShares;
+        if (shares && shares.length > 0) {
+          return (
+            <Space direction="vertical" size={0}>
+              {shares.map((s) => (
+                <Tag key={s.vendorId} color={s.isPrimary ? 'blue' : 'default'}>
+                  {s.vendor?.vendorName || s.vendorId} ({s.sharePercent}%)
+                </Tag>
+              ))}
+            </Space>
+          );
+        }
+        return <span>{r.vendor?.vendorName ?? '-'}</span>;
+      },
+    },
     { title: 'Tender Type', key: 'tenderType', render: (_: any, r: Contract) => r.tenderType?.tenderName ?? '-' },
     { title: 'Start Date', dataIndex: 'startDate', key: 'startDate', render: (d: string) => d ? new Date(d).toLocaleDateString() : '-' },
     { title: 'End Date', dataIndex: 'endDate', key: 'endDate', render: (d: string) => d ? new Date(d).toLocaleDateString() : '-' },
@@ -142,8 +167,32 @@ export default function ContractsPage() {
         <Form form={form} layout="vertical" onFinish={handleSave}>
           <Form.Item name="contractNumber" label="Contract Number" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="contractName" label="Contract Name" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="vendorId" label="Vendor" rules={[{ required: true }]}>
-            <Select showSearch optionFilterProp="label" options={vendors.map(v => ({ label: v.vendorName, value: v.id }))} placeholder="Select vendor" />
+          <Form.Item name="vendorId" label="Primary Vendor" rules={[{ required: true }]}>
+            <Select showSearch optionFilterProp="label" options={vendors.map(v => ({ label: v.vendorName, value: v.id }))} placeholder="Select primary vendor" />
+          </Form.Item>
+
+          <Form.Item label="Vendor Split (optional)">
+            <Form.List name="vendorShares">
+              {(fields, { add, remove }) => (
+                <>
+                  {fields.map(({ key, name, ...restField }) => (
+                    <Space key={key} style={{ display: 'flex', marginBottom: 8 }} align="baseline">
+                      <Form.Item {...restField} name={[name, 'vendorId']} rules={[{ required: true, message: 'Select vendor' }]} style={{ marginBottom: 0 }}>
+                        <Select showSearch optionFilterProp="label" placeholder="Vendor" style={{ width: 180 }} options={vendors.map(v => ({ label: v.vendorName, value: v.id }))} />
+                      </Form.Item>
+                      <Form.Item {...restField} name={[name, 'sharePercent']} rules={[{ required: true, message: 'Share %' }]} style={{ marginBottom: 0 }}>
+                        <Input type="number" min={0} max={100} placeholder="%" style={{ width: 80 }} />
+                      </Form.Item>
+                      <Form.Item {...restField} name={[name, 'isPrimary']} valuePropName="checked" style={{ marginBottom: 0 }}>
+                        <Switch checkedChildren="Primary" unCheckedChildren="Primary" />
+                      </Form.Item>
+                      <Button type="text" danger onClick={() => remove(name)}>Remove</Button>
+                    </Space>
+                  ))}
+                  <Button type="dashed" onClick={() => add({ sharePercent: 50, isPrimary: false })} block>Add Vendor Share</Button>
+                </>
+              )}
+            </Form.List>
           </Form.Item>
           <Form.Item name="tenderTypeId" label="Tender Type" rules={[{ required: true }]}>
             <Select showSearch optionFilterProp="label" options={tenderTypes.map(t => ({ label: t.tenderName, value: t.id }))} placeholder="Select tender type" />

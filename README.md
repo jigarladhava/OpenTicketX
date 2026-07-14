@@ -242,6 +242,23 @@ Sample body:
 }
 ```
 
+## Testing
+
+See [TESTING.md](TESTING.md) for full instructions on running automated tests across backend, web, and mobile.
+
+Quick start:
+
+```bash
+# Backend unit + e2e tests
+cd backend && npm test && npm run test:e2e
+
+# Web E2E tests (Playwright)
+cd web && npm run test:e2e
+
+# Mobile widget tests
+cd mobile && flutter test
+```
+
 ## Notes
 
 - Seed script is intended for fresh setups; running it repeatedly may hit unique constraints for some sample records.

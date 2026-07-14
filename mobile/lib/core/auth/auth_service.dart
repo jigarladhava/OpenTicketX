@@ -12,6 +12,7 @@ class AuthService extends ChangeNotifier {
 
   bool get isAuthenticated => _isAuthenticated;
   Map<String, dynamic>? get user => _user;
+  String? get refreshToken => _refreshToken;
 
   AuthService(this._apiClient);
 
@@ -53,6 +54,31 @@ class AuthService extends ChangeNotifier {
     }
 
     notifyListeners();
+  }
+
+  Future<bool> refreshAccessToken() async {
+    if (_refreshToken == null) return false;
+    try {
+      final response = await _apiClient.post('/auth/refresh', body: {'refreshToken': _refreshToken});
+      final accessToken = response['accessToken'] as String?;
+      final newRefreshToken = response['refreshToken'] as String?;
+      if (accessToken == null) return false;
+
+      _apiClient.setToken(accessToken);
+      if (newRefreshToken != null) {
+        _refreshToken = newRefreshToken;
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('accessToken', accessToken);
+      if (newRefreshToken != null) {
+        await prefs.setString('refreshToken', newRefreshToken);
+      }
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> logout() async {

@@ -44,6 +44,8 @@ export default function TicketDetailPage() {
           isActive: cu.user.isActive,
           userType: cu.user.userType,
           roles: cu.user.roles,
+          createdAt: cu.user.createdAt || new Date().toISOString(),
+          updatedAt: cu.user.updatedAt || new Date().toISOString(),
         }));
         const vendorUsers = (data.vendor?.contractorUsers || []).map((cu: any) => ({
           id: cu.user.id,
@@ -55,6 +57,8 @@ export default function TicketDetailPage() {
           userType: cu.user.userType,
           roles: cu.user.roles,
           isManager: cu.isManager,
+          createdAt: cu.user.createdAt || new Date().toISOString(),
+          updatedAt: cu.user.updatedAt || new Date().toISOString(),
         }));
         setEngineers([...contractUsers, ...vendorUsers]);
       }).catch(() => {
@@ -133,7 +137,8 @@ export default function TicketDetailPage() {
   const handleCalculatePenalty = async () => {
     try {
       const { data } = await penaltiesApi.calculate(id);
-      setPenaltyCalculation(data);
+      const calculations = data.calculations || [];
+      setPenaltyCalculation(calculations[0] || null);
       const { data: updatedTicket } = await ticketsApi.get(id);
       setTicket(updatedTicket);
       messageApi.success('Penalty calculated successfully');
@@ -274,13 +279,24 @@ export default function TicketDetailPage() {
             key: 'penalties',
             label: 'Penalties',
             children: (ticket.ticketPenalties?.length || penaltyCalculation) ? (
-              <Table
-                dataSource={penaltyCalculation?.items ?? ticket.ticketPenalties?.flatMap((tp: any) => tp.penaltyCalculation?.items ?? [])}
-                columns={penaltyColumns}
-                rowKey="id"
-                pagination={false}
-                size="small"
-              />
+              <>
+                {penaltyCalculation && (
+                  <div style={{ marginBottom: 12 }}>
+                    <Typography.Text strong>Total Penalty: </Typography.Text>
+                    <Typography.Text>₹{Number(penaltyCalculation.totalPenaltyAmount ?? 0).toLocaleString()}</Typography.Text>
+                    <span style={{ margin: '0 12px' }}>|</span>
+                    <Typography.Text strong>Capped Penalty: </Typography.Text>
+                    <Typography.Text>₹{Number(penaltyCalculation.cappedPenaltyAmount ?? 0).toLocaleString()}</Typography.Text>
+                  </div>
+                )}
+                <Table
+                  dataSource={penaltyCalculation?.items ?? ticket.ticketPenalties?.flatMap((tp: any) => tp.penaltyCalculation?.items ?? [])}
+                  columns={penaltyColumns}
+                  rowKey="id"
+                  pagination={false}
+                  size="small"
+                />
+              </>
             ) : <Typography.Text type="secondary">No penalties</Typography.Text>,
           },
           {

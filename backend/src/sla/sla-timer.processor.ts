@@ -1,12 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional, Inject } from '@nestjs/common';
 import { PrismaService } from '../config/prisma.service';
 import { WorkingHoursService } from '../working-hours/working-hours.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class SlaTimerProcessor {
   constructor(
     private prisma: PrismaService,
     private workingHoursService: WorkingHoursService,
+    @Optional() @Inject(NotificationsService) private notificationsService?: NotificationsService,
   ) {}
 
   async processAllActiveTimers() {
@@ -17,11 +19,7 @@ export class SlaTimerProcessor {
       },
       include: {
         slaTimers: { where: { status: { not: 'BREACHED' } } },
-        contract: {
-          include: {
-            workingHoursProfile: true,
-          },
-        },
+        contract: { include: { workingHoursProfile: true } },
       },
     });
 
@@ -31,6 +29,7 @@ export class SlaTimerProcessor {
       let breaches = 0;
       let warnings = 0;
       const timerUpdates: Promise<any>[] = [];
+      const timerState: { timer: any; elapsed: number; newStatus: 'ON_TRACK' | 'WARNING' | 'BREACHED' }[] = [];
 
       for (const timer of ticket.slaTimers) {
         const dimension = await this.prisma.sLADimension.findFirst({
@@ -64,6 +63,8 @@ export class SlaTimerProcessor {
           warnings++;
         }
 
+        timerState.push({ timer, elapsed, newStatus });
+
         timerUpdates.push(
           this.prisma.ticketSLATimer.update({
             where: { id: timer.id },
@@ -89,11 +90,8 @@ export class SlaTimerProcessor {
       });
 
       const slaEvents: any[] = [];
-      for (const timer of ticket.slaTimers) {
-        const elapsed =
-          (Date.now() - new Date(timer.startedAt).getTime()) / (1000 * 60 * 60) -
-          ticket.totalPauseDuration;
-        if (elapsed >= timer.targetHours && timer.status !== 'BREACHED') {
+      for (const { timer, elapsed, newStatus } of timerState) {
+        if (newStatus === 'BREACHED' && timer.status !== 'BREACHED') {
           slaEvents.push({
             ticketId: ticket.id,
             eventType: 'BREACHED',
@@ -103,11 +101,14 @@ export class SlaTimerProcessor {
             remainingHours: 0,
             remarks: `SLA dimension "${timer.slaDimension}" breached`,
           });
-        } else if (
-          elapsed >= timer.targetHours * 0.8 &&
-          elapsed < timer.targetHours &&
-          timer.status !== 'WARNING'
-        ) {
+
+          if (this.notificationsService) {
+            try {
+              await this.notificationsService.notifySlaBreached(ticket.id, timer.slaDimension);
+            } catch {}
+          }
+        } else if (newStatus === 'WARNING' && timer.status !== 'WARNING') {
+          const percent = Math.round((elapsed / timer.targetHours) * 100);
           slaEvents.push({
             ticketId: ticket.id,
             eventType: 'WARNING',
@@ -115,8 +116,14 @@ export class SlaTimerProcessor {
             triggeredBySystem: true,
             elapsedHours: elapsed,
             remainingHours: timer.targetHours - elapsed,
-            remarks: `SLA dimension "${timer.slaDimension}" at ${Math.round((elapsed / timer.targetHours) * 100)}%`,
+            remarks: `SLA dimension "${timer.slaDimension}" at ${percent}%`,
           });
+
+          if (this.notificationsService) {
+            try {
+              await this.notificationsService.notifySlaWarning(ticket.id, timer.slaDimension, percent);
+            } catch {}
+          }
         }
       }
 

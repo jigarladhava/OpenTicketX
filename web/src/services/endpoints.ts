@@ -21,7 +21,7 @@ export const authApi = {
   login: (data: LoginRequest) => apiClient.post<LoginResponse>('/auth/login', data),
   refresh: (refreshToken: string) => apiClient.post('/auth/refresh', { refreshToken }),
   logout: (refreshToken: string) => apiClient.post('/auth/logout', { refreshToken }),
-  me: () => apiClient.get<User>('/auth/me'),
+  me: () => apiClient.get<User>('/users/me'),
 };
 
 export const usersApi = {
@@ -32,6 +32,7 @@ export const usersApi = {
   getPendingTickets: (id: string) => apiClient.get<any[]>(`/users/${id}/pending-tickets`),
   switchContractor: (id: string, data: { newVendorId: string; reassignTicketsToUserId?: string }) => 
     apiClient.put(`/users/${id}/switch-contractor`, data),
+  delete: (id: string) => apiClient.delete(`/users/${id}`),
 };
 
 export const vendorsApi = {
@@ -40,6 +41,9 @@ export const vendorsApi = {
   create: (data: any) => apiClient.post<Vendor>('/vendors', data),
   update: (id: string, data: any) => apiClient.put<Vendor>(`/vendors/${id}`, data),
   updateStatus: (id: string, status: string) => apiClient.patch(`/vendors/${id}/status`, { status }),
+  getUsers: (id: string) => apiClient.get(`/vendors/${id}/users`),
+  assignUser: (id: string, data: any) => apiClient.post(`/vendors/${id}/users`, data),
+  removeUser: (id: string, userId: string) => apiClient.delete(`/vendors/${id}/users/${userId}`),
 };
 
 export const contractsApi = {
@@ -54,17 +58,21 @@ export const contractsApi = {
   deletePenaltyRule: (contractId: string, ruleId: string) => 
     apiClient.delete(`/contracts/${contractId}/penalty-rules/${ruleId}`),
   getPenalties: (id: string) => apiClient.get(`/contracts/${id}/penalties`),
+  getUsers: (id: string) => apiClient.get(`/contracts/${id}/users`),
+  assignUser: (id: string, data: any) => apiClient.post(`/contracts/${id}/users`, data),
+  removeUser: (id: string, userId: string) => apiClient.delete(`/contracts/${id}/users/${userId}`),
   getStages: (id: string) => apiClient.get(`/contracts/${id}/stages`),
   createStage: (contractId: string, data: any) => apiClient.post(`/contracts/${contractId}/stages`, data),
   updateStage: (contractId: string, stageId: string, data: any) => apiClient.put(`/contracts/${contractId}/stages/${stageId}`, data),
   deleteStage: (contractId: string, stageId: string) => apiClient.delete(`/contracts/${contractId}/stages/${stageId}`),
   getTransitions: (id: string) => apiClient.get(`/contracts/${id}/stages/transitions`),
   createTransition: (contractId: string, data: any) => apiClient.post(`/contracts/${contractId}/stages/transitions`, data),
+  updateTransition: (contractId: string, transitionId: string, data: any) => apiClient.put(`/contracts/${contractId}/stages/transitions/${transitionId}`, data),
   deleteTransition: (contractId: string, transitionId: string) => apiClient.delete(`/contracts/${contractId}/stages/transitions/${transitionId}`),
-  getAvailableTransitions: (ticketId: string) => apiClient.get(`/contracts/stages/tickets/${ticketId}/available`),
-  startTicketStage: (ticketId: string, data: { transitionKey: string; stageKey: string; inputValue?: string }) => 
-    apiClient.post(`/contracts/stages/tickets/${ticketId}/start`, data),
-  getTicketStages: (ticketId: string) => apiClient.get(`/contracts/stages/tickets/${ticketId}/stages`),
+  getAvailableTransitions: (contractId: string, ticketId: string) => apiClient.get(`/contracts/${contractId}/stages/tickets/${ticketId}/available`),
+  startTicketStage: (contractId: string, ticketId: string, data: { transitionKey: string; stageKey: string; inputValue?: string }) => 
+    apiClient.post(`/contracts/${contractId}/stages/tickets/${ticketId}/start`, data),
+  getTicketStages: (contractId: string, ticketId: string) => apiClient.get(`/contracts/${contractId}/stages/tickets/${ticketId}/stages`),
 };
 
 export const ticketsApi = {
@@ -111,6 +119,9 @@ export const slaProfilesApi = {
   get: (id: string) => apiClient.get<SLAProfile>(`/sla-profiles/${id}`),
   create: (data: any) => apiClient.post<SLAProfile>('/sla-profiles', data),
   update: (id: string, data: any) => apiClient.put<SLAProfile>(`/sla-profiles/${id}`, data),
+  createDimension: (id: string, data: any) => apiClient.post(`/sla-profiles/${id}/dimensions`, data),
+  updateDimension: (dimensionId: string, data: any) => apiClient.put(`/sla-profiles/dimensions/${dimensionId}`, data),
+  deleteDimension: (dimensionId: string) => apiClient.delete(`/sla-profiles/dimensions/${dimensionId}`),
 };
 
 export const penaltiesApi = {
@@ -130,6 +141,14 @@ export const notificationsApi = {
 
 export const dashboardApi = {
   stats: () => apiClient.get<DashboardStats>('/dashboard/stats'),
+};
+
+export const workingHoursProfilesApi = {
+  list: (params?: any) => apiClient.get<PaginatedResponse<any>>('/working-hours-profiles', { params }),
+  get: (id: string) => apiClient.get<any>(`/working-hours-profiles/${id}`),
+  create: (data: any) => apiClient.post<any>('/working-hours-profiles', data),
+  update: (id: string, data: any) => apiClient.put<any>(`/working-hours-profiles/${id}`, data),
+  delete: (id: string) => apiClient.delete(`/working-hours-profiles/${id}`),
 };
 
 export const reportsApi = {

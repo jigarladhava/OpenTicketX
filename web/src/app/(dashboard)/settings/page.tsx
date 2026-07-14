@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Card, Typography, Descriptions, Table, Button, Modal, Form, Input, InputNumber, Space, App, Tag, Popconfirm, message } from 'antd';
+import { Card, Typography, Descriptions, Table, Button, Modal, Form, Input, InputNumber, Space, App, Tag, Popconfirm, message, Switch } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { slaProfilesApi } from '@/services/endpoints';
 import { SLAProfile, PaginatedResponse } from '@/types';
@@ -45,6 +45,11 @@ export default function SettingsPage() {
       };
       if (editingProfile) {
         await slaProfilesApi.update(editingProfile.id, payload);
+        // Recreate dimensions from the form state to keep persistence simple
+        await Promise.all((editingProfile.dimensions || []).map((d: any) => slaProfilesApi.deleteDimension(d.id)));
+        await Promise.all(dimensions.map((d: any) =>
+          slaProfilesApi.createDimension(editingProfile.id, { ...d, sortOrder: d.sortOrder || dimensions.indexOf(d) + 1 })
+        ));
         messageApi.success('SLA Profile updated');
       } else {
         await slaProfilesApi.create(payload);
@@ -67,7 +72,7 @@ export default function SettingsPage() {
       description: profile.description,
       isActive: profile.isActive,
     });
-    setDimensions(profile.dimensions?.map((d: any) => ({ dimensionName: d.dimensionName, targetHours: d.targetHours, warningPercent: d.warningPercent, calculationType: d.calculationType })) || []);
+    setDimensions(profile.dimensions?.map((d: any) => ({ id: d.id, dimensionName: d.dimensionName, targetHours: d.targetHours, warningPercent: d.warningPercent, calculationType: d.calculationType, sortOrder: d.sortOrder })) || []);
     setModalOpen(true);
   };
 
@@ -134,7 +139,7 @@ export default function SettingsPage() {
           <Form.Item name="profileName" label="Profile Name" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="description" label="Description"><Input.TextArea rows={2} /></Form.Item>
           <Form.Item name="isActive" label="Active" valuePropName="checked" initialValue={true}>
-            <input type="checkbox" />
+            <Switch />
           </Form.Item>
 
           <Typography.Text strong>SLA Dimensions</Typography.Text>

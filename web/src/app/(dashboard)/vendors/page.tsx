@@ -61,8 +61,8 @@ export default function VendorsPage() {
   const statusColors: Record<string, string> = { ACTIVE: 'green', INACTIVE: 'default', BLACKLISTED: 'red' };
 
   const columns = [
-    { title: 'Code', dataIndex: 'vendorCode', key: 'code' },
-    { title: 'Name', dataIndex: 'vendorName', key: 'name' },
+    { title: 'Vendor Code', dataIndex: 'vendorCode', key: 'code' },
+    { title: 'Vendor Name', dataIndex: 'vendorName', key: 'name' },
     { title: 'Type', dataIndex: 'vendorType', key: 'type', render: (t: string) => <Tag>{t}</Tag> },
     { title: 'Status', dataIndex: 'status', key: 'status', render: (s: string) => <Tag color={statusColors[s]}>{s}</Tag> },
     { title: 'Contact', dataIndex: 'contactPerson', key: 'contact' },

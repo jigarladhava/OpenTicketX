@@ -14,11 +14,11 @@ export class PenaltyCalculatorProcessor {
 
   @Cron('0 * * * *')
   async handleHourlyCalculation() {
-    this.logger.debug('Checking for resolved tickets needing penalty calculation...');
+    this.logger.debug('Checking for resolved/verified tickets needing penalty calculation...');
     try {
       const resolvedTickets = await this.prisma.ticket.findMany({
         where: {
-          status: 'RESOLVED',
+          status: { in: ['RESOLVED', 'VERIFIED', 'CLOSED'] },
           ticketPenalties: { none: {} },
         },
         select: { id: true, ticketNumber: true },
@@ -26,12 +26,15 @@ export class PenaltyCalculatorProcessor {
 
       if (resolvedTickets.length === 0) return;
 
-      this.logger.log(`Found ${resolvedTickets.length} resolved ticket(s) needing penalty calculation`);
+      this.logger.log(`Found ${resolvedTickets.length} ticket(s) needing penalty calculation`);
 
       for (const ticket of resolvedTickets) {
         try {
           const result = await this.penaltiesService.calculateForTicket(ticket.id);
-          this.logger.log(`Penalty calculated for ${ticket.ticketNumber}: ₹${result.totalPenaltyAmount}`);
+          const total = Array.isArray(result)
+            ? result.reduce((sum, c) => sum + Number(c.totalPenaltyAmount), 0)
+            : Number(result.totalPenaltyAmount);
+          this.logger.log(`Penalty calculated for ${ticket.ticketNumber}: ₹${total.toFixed(2)}`);
         } catch (error) {
           this.logger.error(`Penalty calculation failed for ${ticket.ticketNumber}: ${error.message}`);
         }

@@ -15,7 +15,6 @@ class _TicketListScreenState extends State<TicketListScreen> {
   List<dynamic> _tickets = [];
   bool _loading = true;
   int _page = 1;
-  int _total = 0;
   String? _statusFilter;
 
   @override
@@ -34,7 +33,6 @@ class _TicketListScreenState extends State<TicketListScreen> {
       final response = await api.get('/tickets', queryParameters: params);
       setState(() {
         _tickets = response['data'] as List<dynamic>;
-        _total = response['meta']['total'] as int;
         _page = page;
         _loading = false;
       });
