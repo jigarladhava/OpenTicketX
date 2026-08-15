@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace "com.maintenance.ticketing"
+    namespace "com.openticketx.app"
     compileSdk flutter.compileSdkVersion
     ndkVersion flutter.ndkVersion
 
@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.maintenance.ticketing"
+        applicationId "com.openticketx.app"
         minSdk flutter.minSdkVersion
         targetSdk flutter.targetSdkVersion
         versionCode flutter.versionCode

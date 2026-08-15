@@ -1,6 +1,6 @@
-# Maintenance Ticketing & SLA System
+# OpenTicketX
 
-Monorepo implementation of a Maintenance Ticketing platform with SLA tracking, penalties, geo-fenced site visits, proof uploads, and reporting.
+**OpenTicketX** is an open-source Maintenance Ticketing & SLA platform. Monorepo implementation with SLA tracking, penalties, geo-fenced site visits, proof uploads, and reporting.
 
 ## Tech Stack
 
@@ -89,7 +89,7 @@ Monorepo implementation of a Maintenance Ticketing platform with SLA tracking, p
 ## Project Structure
 
 ```
-TicketSystem/
+openticketx/
   backend/
   web/
   mobile/
@@ -175,9 +175,9 @@ Notes:
 
 | Role | Email | Password |
 |------|-------|----------|
-| Super Admin | `admin@ticketsystem.com` | `Admin@123` |
-| Manager | `manager@ticketsystem.com` | `Manager@123` |
-| Field Engineer | `engineer@ticketsystem.com` | `Engineer@123` |
+| Super Admin | `admin@openticketx.com` | `Admin@123` |
+| Manager | `manager@openticketx.com` | `Manager@123` |
+| Field Engineer | `engineer@openticketx.com` | `Engineer@123` |
 
 ### Contractor Vendors & Employees
 

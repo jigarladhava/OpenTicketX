@@ -26,7 +26,7 @@ test.describe('Authentication', () => {
     // Run: cd backend && npm run start:dev
     // and: docker compose up -d postgres redis minio minio-setup
     await page.goto('/login');
-    await page.getByPlaceholder('Email').fill('admin@ticketsystem.com');
+    await page.getByPlaceholder('Email').fill('admin@openticketx.com');
     await page.getByPlaceholder('Password').fill('Admin@123');
     await page.getByRole('button', { name: /Sign In/i }).click();
     await page.waitForURL('/dashboard');

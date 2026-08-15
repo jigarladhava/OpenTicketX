@@ -40,7 +40,7 @@ export default function LoginPage() {
       <Card style={{ width: 400, boxShadow: '0 4px 24px rgba(0,0,0,0.15)' }}>
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
           <Typography.Title level={3} style={{ color: '#1A365D', marginBottom: 4 }}>
-            Maintenance Ticketing
+            OpenTicketX
           </Typography.Title>
           <Typography.Text type="secondary">Sign in to your account</Typography.Text>
         </div>

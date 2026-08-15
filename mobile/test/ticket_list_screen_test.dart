@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:maintenance_ticketing/core/network/api_client.dart';
-import 'package:maintenance_ticketing/features/tickets/ticket_list_screen.dart';
+import 'package:openticketx/core/network/api_client.dart';
+import 'package:openticketx/features/tickets/ticket_list_screen.dart';
 import 'package:provider/provider.dart';
 
 import 'mocks/mock_api_client.dart';

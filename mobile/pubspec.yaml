@@ -1,5 +1,5 @@
-name: maintenance_ticketing
-description: Maintenance Ticketing & SLA System - Field Engineer App
+name: openticketx
+description: OpenTicketX - Open-source Maintenance Ticketing & SLA platform - Field Engineer App
 publish_to: 'none'
 version: 1.0.0+1
 

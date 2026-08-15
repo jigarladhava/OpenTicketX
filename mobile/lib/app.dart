@@ -6,8 +6,8 @@ import 'features/auth/login_screen.dart';
 import 'features/dashboard/home_screen.dart';
 import 'package:provider/provider.dart';
 
-class MaintenanceTicketingApp extends StatelessWidget {
-  const MaintenanceTicketingApp({super.key});
+class OpenTicketXApp extends StatelessWidget {
+  const OpenTicketXApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +25,7 @@ class MaintenanceTicketingApp extends StatelessWidget {
         }),
       ],
       child: MaterialApp(
-        title: 'Maintenance Tickets',
+        title: 'OpenTicketX',
         theme: AppTheme.lightTheme,
         debugShowCheckedModeBanner: false,
         home: const AuthWrapper(),

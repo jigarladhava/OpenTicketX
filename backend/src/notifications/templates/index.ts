@@ -15,7 +15,7 @@ export const SLA_BREACH_TEMPLATE = (data: { ticketNumber: string; subject: strin
         </table>
       </div>
       <div style="padding: 10px; text-align: center; color: #999; font-size: 12px;">
-        Maintenance Ticketing & SLA System - Automated Alert
+        OpenTicketX - Automated Alert
       </div>
     </div>
   `,
@@ -38,7 +38,7 @@ export const SLA_WARNING_TEMPLATE = (data: { ticketNumber: string; subject: stri
         </div>
       </div>
       <div style="padding: 10px; text-align: center; color: #999; font-size: 12px;">
-        Maintenance Ticketing & SLA System - Automated Alert
+        OpenTicketX - Automated Alert
       </div>
     </div>
   `,
@@ -61,7 +61,7 @@ export const TICKET_ASSIGNED_TEMPLATE = (data: { ticketNumber: string; subject: 
         </table>
       </div>
       <div style="padding: 10px; text-align: center; color: #999; font-size: 12px;">
-        Maintenance Ticketing & SLA System
+        OpenTicketX
       </div>
     </div>
   `,
@@ -83,7 +83,7 @@ export const DAILY_DIGEST_TEMPLATE = (data: { breached: number; warnings: number
         </div>
       </div>
       <div style="padding: 10px; text-align: center; color: #999; font-size: 12px;">
-        Maintenance Ticketing & SLA System - Daily Digest
+        OpenTicketX - Daily Digest
       </div>
     </div>
   `,

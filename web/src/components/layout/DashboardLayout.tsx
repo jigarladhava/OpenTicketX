@@ -109,7 +109,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           }}
         >
           <h2 style={{ margin: 0, fontSize: collapsed ? 16 : 18, fontWeight: 700, color: '#1A365D' }}>
-            {collapsed ? 'MT' : 'Maintenance Tickets'}
+            {collapsed ? 'OTX' : 'OpenTicketX'}
           </h2>
         </div>
         <Menu

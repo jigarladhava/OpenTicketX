@@ -1,4 +1,4 @@
-package com.maintenance.ticketing
+package com.openticketx.app
 
 import io.flutter.embedding.android.FlutterActivity
 

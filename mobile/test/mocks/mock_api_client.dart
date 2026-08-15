@@ -1,4 +1,4 @@
-import 'package:maintenance_ticketing/core/network/api_client.dart';
+import 'package:openticketx/core/network/api_client.dart';
 
 class MockApiClient implements ApiClient {
   @override

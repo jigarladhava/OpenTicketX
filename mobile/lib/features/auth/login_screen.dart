@@ -60,7 +60,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         const Icon(Icons.build_circle, size: 64, color: AppTheme.primaryColor),
                         const SizedBox(height: 16),
-                        const Text('Maintenance Tickets', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppTheme.primaryColor)),
+                        const Text('OpenTicketX', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppTheme.primaryColor)),
                         const SizedBox(height: 8),
                         const Text('Sign in to your account', style: TextStyle(color: Colors.grey)),
                         const SizedBox(height: 32),

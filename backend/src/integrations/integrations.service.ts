@@ -35,7 +35,7 @@ export class IntegrationsService {
     }
 
     const systemUser = await this.prisma.user.findFirst({
-      where: { email: 'admin@ticketsystem.com' },
+      where: { email: 'admin@openticketx.com' },
     });
 
     const instrumentIds: string[] = [];

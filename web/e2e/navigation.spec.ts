@@ -5,7 +5,7 @@ test.describe('Navigation', () => {
     // NOTE: Requires backend running and a logged-in session.
     // Log in first
     await page.goto('/login');
-    await page.getByPlaceholder('Email').fill('admin@ticketsystem.com');
+    await page.getByPlaceholder('Email').fill('admin@openticketx.com');
     await page.getByPlaceholder('Password').fill('Admin@123');
     await page.getByRole('button', { name: /Sign In/i }).click();
     await page.waitForURL('/dashboard');

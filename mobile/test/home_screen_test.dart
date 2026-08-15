@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:maintenance_ticketing/core/auth/auth_service.dart';
-import 'package:maintenance_ticketing/core/network/api_client.dart';
-import 'package:maintenance_ticketing/features/dashboard/home_screen.dart';
+import 'package:openticketx/core/auth/auth_service.dart';
+import 'package:openticketx/core/network/api_client.dart';
+import 'package:openticketx/features/dashboard/home_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,7 +34,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('Maintenance Tickets'), findsOneWidget);
+      expect(find.text('OpenTicketX'), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byIcon(Icons.dashboard), findsOneWidget);
       expect(find.byIcon(Icons.confirmation_number_outlined), findsOneWidget);

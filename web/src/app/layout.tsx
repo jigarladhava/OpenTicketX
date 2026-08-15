@@ -3,8 +3,8 @@ import '@/app/globals.css';
 import ProvidersLayout from './providers';
 
 export const metadata: Metadata = {
-  title: 'OpenTix',
-  description: 'OpenTix - Open-source maintenance ticketing platform',
+  title: 'OpenTicketX',
+  description: 'OpenTicketX - Open-source maintenance ticketing platform',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

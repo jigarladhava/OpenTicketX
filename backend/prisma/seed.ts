@@ -7,10 +7,10 @@ async function main() {
   console.log('Seeding database...');
 
   const adminUser = await prisma.user.upsert({
-    where: { email: 'admin@ticketsystem.com' },
+    where: { email: 'admin@openticketx.com' },
     update: {},
     create: {
-      email: 'admin@ticketsystem.com',
+      email: 'admin@openticketx.com',
       passwordHash: await bcrypt.hash('Admin@123', 12),
       firstName: 'System',
       lastName: 'Admin',
@@ -24,10 +24,10 @@ async function main() {
   });
 
   const fieldEngineer = await prisma.user.upsert({
-    where: { email: 'engineer@ticketsystem.com' },
+    where: { email: 'engineer@openticketx.com' },
     update: {},
     create: {
-      email: 'engineer@ticketsystem.com',
+      email: 'engineer@openticketx.com',
       passwordHash: await bcrypt.hash('Engineer@123', 12),
       firstName: 'Rajesh',
       lastName: 'Kumar',
@@ -40,10 +40,10 @@ async function main() {
   });
 
   const managerUser = await prisma.user.upsert({
-    where: { email: 'manager@ticketsystem.com' },
+    where: { email: 'manager@openticketx.com' },
     update: {},
     create: {
-      email: 'manager@ticketsystem.com',
+      email: 'manager@openticketx.com',
       passwordHash: await bcrypt.hash('Manager@123', 12),
       firstName: 'Priya',
       lastName: 'Sharma',
@@ -506,9 +506,9 @@ async function main() {
   });
 
   console.log('Seed data created successfully:');
-  console.log('  Admin: admin@ticketsystem.com / Admin@123');
-  console.log('  Engineer: engineer@ticketsystem.com / Engineer@123');
-  console.log('  Manager: manager@ticketsystem.com / Manager@123');
+  console.log('  Admin: admin@openticketx.com / Admin@123');
+  console.log('  Engineer: engineer@openticketx.com / Engineer@123');
+  console.log('  Manager: manager@openticketx.com / Manager@123');
   console.log(`  SLA Profile: ${defaultSlaProfile.profileName}`);
   console.log(`  Working Hours: ${defaultWorkingHours.profileName}`);
   console.log(`  Vendor: ${sampleVendor.vendorName}`);
