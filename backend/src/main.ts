@@ -31,8 +31,8 @@ async function bootstrap() {
   });
 
   const config = new DocumentBuilder()
-    .setTitle('Maintenance Ticketing System API')
-    .setDescription('SLA-driven Maintenance Ticketing with Contract Management')
+    .setTitle('OpenTicketX API')
+    .setDescription('OpenTicketX — SLA-driven Maintenance Ticketing with Contract Management')
     .setVersion('1.0')
     .addBearerAuth()
     .build();

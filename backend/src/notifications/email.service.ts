@@ -49,7 +49,7 @@ export class EmailService {
 
     try {
       const result = await this.transporter.sendMail({
-        from: process.env.SMTP_FROM ?? '"Maintenance Tickets" <noreply@ticketsystem.com>',
+        from: process.env.SMTP_FROM ?? '"OpenTicketX" <noreply@openticketx.com>',
         to: message.to,
         subject: message.subject,
         html: message.html,
@@ -74,7 +74,7 @@ export class EmailService {
         <p><strong>Dimension:</strong> ${data.dimension}</p>
         <p><strong>Elapsed:</strong> ${data.elapsedHours.toFixed(1)} hours (target: ${data.targetHours} hours)</p>
         <hr />
-        <p style="color: #666;">This is an automated alert from the Maintenance Ticketing System.</p>
+        <p style="color: #666;">This is an automated alert from the OpenTicketX.</p>
       `,
       text: `SLA Breach Alert - Ticket ${data.ticketNumber}: ${data.dimension} breached at ${data.elapsedHours.toFixed(1)}h (target: ${data.targetHours}h)`,
     });
@@ -91,7 +91,7 @@ export class EmailService {
         <p><strong>Dimension:</strong> ${data.dimension}</p>
         <p><strong>Progress:</strong> ${data.percent}% of target reached</p>
         <hr />
-        <p style="color: #666;">This is an automated alert from the Maintenance Ticketing System.</p>
+        <p style="color: #666;">This is an automated alert from the OpenTicketX.</p>
       `,
       text: `SLA Warning - Ticket ${data.ticketNumber}: ${data.dimension} at ${data.percent}%`,
     });
@@ -124,7 +124,7 @@ export class EmailService {
         <p><strong>Subject:</strong> ${data.subject}</p>
         <p><strong>Status:</strong> ${data.oldStatus} → <strong>${data.newStatus}</strong></p>
         <hr />
-        <p style="color: #666;">This is an automated notification from the Maintenance Ticketing System.</p>
+        <p style="color: #666;">This is an automated notification from the OpenTicketX.</p>
       `,
       text: `Ticket ${data.ticketNumber}: ${data.oldStatus} → ${data.newStatus}`,
     });

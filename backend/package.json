@@ -1,7 +1,7 @@
 {
-  "name": "maintenance-ticketing-backend",
+  "name": "openticketx-backend",
   "version": "1.0.0",
-  "description": "Maintenance Ticketing & SLA System - Backend API",
+  "description": "OpenTicketX - Open-source Maintenance Ticketing & SLA platform - Backend API",
   "private": true,
   "scripts": {
     "build": "nest build",

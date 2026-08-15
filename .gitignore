@@ -6,6 +6,11 @@
 # Dependencies
 node_modules/
 
+# Local screenshot/demo artifacts (not part of the repo)
+screenshots/
+backend/prisma/seed-demo.ts
+web/e2e/take-screenshots.js
+
 #FreppeTicketSystem
 FreppeTicketSystem/
 
