@@ -1,4 +1,6 @@
 # OpenTicketX
+[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fjigarladhava%2FOpenTicketX.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fjigarladhava%2FOpenTicketX?ref=badge_shield)
+
 
 **OpenTicketX** is an open-source Maintenance Ticketing & SLA platform. Monorepo implementation with SLA tracking, penalties, geo-fenced site visits, proof uploads, and reporting.
 
@@ -263,3 +265,7 @@ cd mobile && flutter test
 
 - Seed script is intended for fresh setups; running it repeatedly may hit unique constraints for some sample records.
 - On Windows, if npm install has EPERM lock issues, use `npm install --ignore-scripts`.
+
+
+## License
+[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fjigarladhava%2FOpenTicketX.svg?type=large)](https://app.fossa.com/projects/git%2Bgithub.com%2Fjigarladhava%2FOpenTicketX?ref=badge_large)
