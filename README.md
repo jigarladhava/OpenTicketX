@@ -279,11 +279,16 @@ Set production values for `DB_PASSWORD`, `REDIS_PASSWORD`, `MINIO_USER`, `MINIO_
 docker compose up -d --build
 ```
 
-3. Initialize the database (first deploy only):
+3. Initialize the database (first deploy only — schema is auto-applied by `prisma db push` on container start). Seed from the host machine (the production container has no dev tooling):
 
 ```bash
-docker compose exec backend npx prisma migrate deploy
-docker compose exec backend npm run prisma:seed
+cd backend
+npm install --ignore-scripts
+# PowerShell:
+$env:DATABASE_URL="postgresql://app:<DB_PASSWORD>@localhost:5432/openticketx"
+# bash:
+# DATABASE_URL="postgresql://app:<DB_PASSWORD>@localhost:5432/openticketx" npm run prisma:seed
+npm run prisma:seed
 ```
 
 4. Access:
@@ -292,7 +297,7 @@ docker compose exec backend npm run prisma:seed
    - Swagger: `http://localhost:3002/api/docs`
    - MinIO console: `http://localhost:9001`
 
-> Note: the compose `backend` service runs the Dockerfile's production command (`prisma migrate deploy && node dist/main.js`). For local development with hot reload, run the backend on the host instead (`npm run start:dev`) and only start infra via compose: `docker compose up -d postgres redis minio minio-setup`.
+> Note: the compose `backend` service runs the Dockerfile's production command (`prisma db push && node dist/src/main.js`). For local development with hot reload, run the backend on the host instead (`npm run start:dev`) and only start infra via compose: `docker compose up -d postgres redis minio minio-setup`.
 
 ### Moving the Server to Another Machine
 
@@ -315,10 +320,10 @@ cd backend
 cp ../.env.example .env   # then edit with real values
 npm ci
 npx prisma generate
-npx prisma migrate deploy
+npx prisma db push
 npm run prisma:seed        # first deploy only
 npm run build
-npm run start:prod         # or: node dist/main.js
+npm run start:prod         # or: node dist/src/main.js
 ```
 
 Required env vars: `DATABASE_URL`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `JWT_SECRET`. Run behind a reverse proxy (nginx/Caddy) with TLS.

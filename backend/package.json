@@ -9,7 +9,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/main",
+    "start:prod": "node dist/src/main",
     "lint": "eslint \"{src,test}/**/*.ts\" --fix",
     "test": "cross-env TS_JEST_ROOT_DIR=. jest --rootDir . --testRegex test/.*\\.spec\\.ts$",
     "test:watch": "jest --watch",
