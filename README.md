@@ -259,6 +259,105 @@ cd web && npm run test:e2e
 cd mobile && flutter test
 ```
 
+## Deployment Guide
+
+### Option A — Full Stack with Docker Compose (Quickest)
+
+The `docker-compose.yml` includes PostgreSQL, Redis, MinIO, backend, and web.
+
+1. Create a root `.env` for container secrets:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Set production values for `DB_PASSWORD`, `REDIS_PASSWORD`, `MINIO_USER`, `MINIO_PASSWORD`, and `JWT_SECRET`.
+
+2. Build and start everything:
+
+```bash
+docker compose up -d --build
+```
+
+3. Initialize the database (first deploy only):
+
+```bash
+docker compose exec backend npx prisma migrate deploy
+docker compose exec backend npm run prisma:seed
+```
+
+4. Access:
+   - Web admin: `http://localhost` (container port 80 → web 3001)
+   - API: `http://localhost:3000/api`
+   - Swagger: `http://localhost:3000/api/docs`
+   - MinIO console: `http://localhost:9001`
+
+> Note: the compose `backend` service runs `start:dev` with source mounts for convenience. For production, remove the `volumes:` and `command:` overrides from the backend service in `docker-compose.yml` so the Dockerfile's production command (`prisma migrate deploy && node dist/main.js`) is used.
+
+### Moving the Server to Another Machine
+
+All data (PostgreSQL, Redis, MinIO) is stored as bind mounts under `./data/` in the project directory, so the whole system is self-contained:
+
+1. Stop containers: `docker compose down`
+2. Copy the entire project folder (including `data/` and `.env` files) to the new machine
+3. On the new machine: install Docker Desktop, then `docker compose up -d --build`
+
+Everything (code + database + uploaded proof files) comes up exactly as before. Update `NEXT_PUBLIC_API_URL` and the mobile API base URL if the server IP/domain changed.
+
+### Option B — Production (Manual / VM)
+
+1. **Infrastructure**: provision PostgreSQL 16, Redis 7, and MinIO (or S3-compatible storage). Create a `proof-evidence` bucket.
+
+2. **Backend**:
+
+```bash
+cd backend
+cp ../.env.example .env   # then edit with real values
+npm ci
+npx prisma generate
+npx prisma migrate deploy
+npm run prisma:seed        # first deploy only
+npm run build
+npm run start:prod         # or: node dist/main.js
+```
+
+Required env vars: `DATABASE_URL`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `JWT_SECRET`. Run behind a reverse proxy (nginx/Caddy) with TLS.
+
+3. **Web admin**:
+
+```bash
+cd web
+echo "NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api" > .env.local
+npm ci
+npm run build              # produces .next/standalone
+node .next/standalone/server.js   # listens on PORT (default 3001)
+```
+
+Or build the web Docker image (`web/Dockerfile`) and serve it behind your reverse proxy.
+
+4. **Process management**: use `pm2 start dist/main.js --name openticketx-api` (or systemd) for the backend, and `pm2 start .next/standalone/server.js --name openticketx-web` for the web app.
+
+### Mobile App Release (Android)
+
+```bash
+cd mobile
+flutter pub get
+flutter build apk --release        # or: flutter build appbundle --release
+```
+
+- Output APK: `mobile/build/app/outputs/flutter-apk/app-release.apk`
+- Set the production API base URL in `mobile/lib/core/network/api_client.dart` before building.
+- Distribute via Play Store (`.aab`) or sideload the APK.
+
+### Post-Deploy Checklist
+
+- [ ] `JWT_SECRET` and all container passwords changed from defaults
+- [ ] `prisma migrate deploy` ran successfully; seed users created
+- [ ] Login works with a seeded account; change seeded passwords
+- [ ] `proof-evidence` bucket exists and uploads succeed on ticket proof
+- [ ] SCADA webhook secret (`SCADA_WEBHOOK_SECRET`) set if integrations are used
+- [ ] Cron jobs running (check logs for SLA timer every minute)
+
 ## Notes
 
 - Seed script is intended for fresh setups; running it repeatedly may hit unique constraints for some sample records.

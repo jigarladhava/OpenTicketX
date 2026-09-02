@@ -34,6 +34,7 @@ npm-debug.log*
 
 # Docker
 docker-compose.override.yml
+data/
 
 # Prisma
 backend/prisma/migrations/
