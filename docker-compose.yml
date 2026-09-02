@@ -94,10 +94,6 @@ services:
         condition: service_healthy
     ports:
       - '3002:3000'
-    volumes:
-      - ./backend:/app
-      - /app/node_modules
-    command: npm run start:dev
 
   web:
     build:

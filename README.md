@@ -292,7 +292,7 @@ docker compose exec backend npm run prisma:seed
    - Swagger: `http://localhost:3002/api/docs`
    - MinIO console: `http://localhost:9001`
 
-> Note: the compose `backend` service runs `start:dev` with source mounts for convenience. For production, remove the `volumes:` and `command:` overrides from the backend service in `docker-compose.yml` so the Dockerfile's production command (`prisma migrate deploy && node dist/main.js`) is used.
+> Note: the compose `backend` service runs the Dockerfile's production command (`prisma migrate deploy && node dist/main.js`). For local development with hot reload, run the backend on the host instead (`npm run start:dev`) and only start infra via compose: `docker compose up -d postgres redis minio minio-setup`.
 
 ### Moving the Server to Another Machine
 
