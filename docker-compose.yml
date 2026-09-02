@@ -93,7 +93,7 @@ services:
       minio:
         condition: service_healthy
     ports:
-      - '3000:3000'
+      - '3002:3000'
     volumes:
       - ./backend:/app
       - /app/node_modules

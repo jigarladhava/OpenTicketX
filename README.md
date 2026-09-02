@@ -288,8 +288,8 @@ docker compose exec backend npm run prisma:seed
 
 4. Access:
    - Web admin: `http://localhost` (container port 80 → web 3001)
-   - API: `http://localhost:3000/api`
-   - Swagger: `http://localhost:3000/api/docs`
+   - API: `http://localhost:3002/api`
+   - Swagger: `http://localhost:3002/api/docs`
    - MinIO console: `http://localhost:9001`
 
 > Note: the compose `backend` service runs `start:dev` with source mounts for convenience. For production, remove the `volumes:` and `command:` overrides from the backend service in `docker-compose.yml` so the Dockerfile's production command (`prisma migrate deploy && node dist/main.js`) is used.
